@@ -1,0 +1,21 @@
+<resources>
+    <string name="app_name">Oh! Well</string>
+    <string name="app_subtitle">B. C. Westall · Circa 1930</string>
+    <string name="mode_classic_title">Oh! Well (1930)</string>
+    <string name="mode_classic_desc">52 cards · 13 each · Turn-up dealer trump · First to 100</string>
+    <string name="mode_modern_title">Modern (Up &amp; Down)</string>
+    <string name="mode_modern_desc">19 hands (10 → 1 → 10) · Hook rule · Highest score wins</string>
+    <string name="action_play">Deal &amp; Play</string>
+    <string name="action_statistics">Statistics</string>
+    <string name="action_new_game">New Match</string>
+    <string name="action_main_menu">Main Menu</string>
+    <string name="action_scorepad">Scorepad</string>
+    <string name="action_close">Close</string>
+    <string name="action_reset_stats">Reset Statistics</string>
+    <string name="action_confirm_reset">Confirm Reset</string>
+    <string name="action_cancel">Cancel</string>
+    <string name="action_next_hand">Next Hand</string>
+    <string name="cd_scorepad">Open scribe scorepad</string>
+    <string name="cd_mute_audio">Toggle audio mute</string>
+    <string name="cd_trump_indicator">Current trump suit indicator</string>
+</resources>

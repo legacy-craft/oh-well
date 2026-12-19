@@ -1,0 +1,6 @@
+{
+  "name": "Oh! Well",
+  "description": "100% offline 1930s English trick-taking card game against 3 bots with Classic 1930 and Modern Up & Down modes, Monte Carlo AI, procedural audio, and local statistics.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
