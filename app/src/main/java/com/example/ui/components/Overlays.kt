@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.sizeIn
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.HorizontalDivider
@@ -41,6 +42,7 @@ import com.example.ui.theme.AntiqueBrass
 import com.example.ui.theme.AntiqueBrassBright
 import com.example.ui.theme.BrassBorderSubtle
 import com.example.ui.theme.BustedRed
+import com.example.ui.theme.BustedRedDark
 import com.example.ui.theme.ClubBaizeDeep
 import com.example.ui.theme.ClubSurfaceDark
 import com.example.ui.theme.ClubSurfaceElevated
@@ -72,9 +74,9 @@ fun CompactBidSelector(
         border = BorderStroke(1.4.dp, AntiqueBrass)
     ) {
         Column(
-            modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+            modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(5.dp)
+            verticalArrangement = Arrangement.spacedBy(4.dp)
         ) {
             Row(
                 verticalAlignment = Alignment.CenterVertically,
@@ -89,9 +91,9 @@ fun CompactBidSelector(
                 )
                 Text(
                     text = if (forbiddenBid != null) {
-                        "Bids so far: $currentBidsSum · Hook: $forbiddenBid blocked"
+                        "Sum: $currentBidsSum · Hook: $forbiddenBid blocked"
                     } else {
-                        "Bids so far: $currentBidsSum / $maxBid"
+                        "Sum: $currentBidsSum / $maxBid"
                     },
                     fontFamily = InterFontFamily,
                     fontSize = 10.sp,
@@ -110,9 +112,7 @@ fun CompactBidSelector(
                         modifier = Modifier
                             .sizeIn(minWidth = 48.dp, minHeight = 48.dp)
                             .clip(RoundedCornerShape(8.dp))
-                            .background(
-                                if (isBlocked) HookDisabledBg else ClubSurfaceElevated
-                            )
+                            .background(if (isBlocked) HookDisabledBg else ClubSurfaceElevated)
                             .testTag("bid_option_$b")
                             .clickable(enabled = !isBlocked) { onSelectBid(b) },
                         contentAlignment = Alignment.Center
@@ -151,6 +151,10 @@ fun CompactBidSelector(
     }
 }
 
+/**
+ * Compact, scrollable, height-safe Hand Summary card shown over a full-screen scrim
+ * so the Scorepad and Next Hand buttons are ALWAYS visible even on short landscape phones.
+ */
 @Composable
 fun HandSummaryBanner(
     record: HandRecord,
@@ -161,14 +165,18 @@ fun HandSummaryBanner(
 ) {
     Surface(
         modifier = modifier
-            .widthIn(max = 460.dp)
+            .fillMaxWidth(0.90f)
+            .widthIn(max = 470.dp)
+            .heightIn(max = 310.dp)
             .testTag("hand_summary_panel"),
-        color = ClubSurfaceDark.copy(alpha = 0.96f),
+        color = ClubSurfaceDark.copy(alpha = 0.97f),
         shape = RoundedCornerShape(14.dp),
         border = BorderStroke(1.6.dp, AntiqueBrass)
     ) {
         Column(
-            modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
+            modifier = Modifier
+                .verticalScroll(rememberScrollState())
+                .padding(horizontal = 14.dp, vertical = 10.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
@@ -176,12 +184,12 @@ fun HandSummaryBanner(
                 text = if (record.isTieBreaker) "Tie-Breaker Complete" else "Hand ${record.handNumber} Summary",
                 fontFamily = PlayfairDisplayFontFamily,
                 fontWeight = FontWeight.Bold,
-                fontSize = 18.sp,
+                fontSize = 17.sp,
                 color = AntiqueBrassBright
             )
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                horizontalArrangement = Arrangement.spacedBy(6.dp)
             ) {
                 Seat.entries.forEach { seat ->
                     val s = record.scores[seat]
@@ -197,8 +205,9 @@ fun HandSummaryBanner(
                             text = seat.fullName,
                             fontFamily = PlayfairDisplayFontFamily,
                             fontWeight = FontWeight.Bold,
-                            fontSize = 12.sp,
-                            color = if (seat == Seat.SOUTH) AntiqueBrassBright else IvoryText
+                            fontSize = 11.sp,
+                            color = if (seat == Seat.SOUTH) AntiqueBrassBright else IvoryText,
+                            maxLines = 1
                         )
                         if (s != null) {
                             Text(
@@ -212,7 +221,8 @@ fun HandSummaryBanner(
                                 text = "+${s.points} (${s.cumulative})",
                                 fontFamily = InterFontFamily,
                                 fontSize = 10.sp,
-                                color = IvoryTextMuted
+                                color = IvoryTextMuted,
+                                maxLines = 1
                             )
                             if (!s.exact && mode == GameMode.CLASSIC_1930) {
                                 Text(
@@ -220,14 +230,16 @@ fun HandSummaryBanner(
                                     fontFamily = PlayfairDisplayFontFamily,
                                     fontStyle = FontStyle.Italic,
                                     fontSize = 9.sp,
-                                    color = BustedRed
+                                    color = BustedRed,
+                                    maxLines = 1
                                 )
                             } else if (s.bid == 0 && s.tricks == 1 && mode == GameMode.MODERN_UP_DOWN) {
                                 Text(
                                     text = "Wah-wah!",
                                     fontFamily = InterFontFamily,
                                     fontSize = 9.sp,
-                                    color = BustedRed
+                                    color = BustedRed,
+                                    maxLines = 1
                                 )
                             }
                         }
@@ -235,7 +247,10 @@ fun HandSummaryBanner(
                 }
             }
 
-            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
                 OutlinedButton(
                     onClick = onOpenScorepad,
                     border = BorderStroke(1.dp, BrassBorderSubtle),
@@ -276,35 +291,39 @@ fun GameOverOverlay(
 
     Surface(
         modifier = modifier
+            .fillMaxWidth(0.90f)
             .widthIn(max = 460.dp)
+            .heightIn(max = 320.dp)
             .testTag("game_over_panel"),
         color = ClubSurfaceDark.copy(alpha = 0.97f),
         shape = RoundedCornerShape(16.dp),
         border = BorderStroke(2.dp, AntiqueBrassBright)
     ) {
         Column(
-            modifier = Modifier.padding(horizontal = 20.dp, vertical = 14.dp),
+            modifier = Modifier
+                .verticalScroll(rememberScrollState())
+                .padding(horizontal = 18.dp, vertical = 12.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(8.dp)
+            verticalArrangement = Arrangement.spacedBy(6.dp)
         ) {
             Text(
                 text = if (southWon) "Match Victory!" else "${winners.joinToString(" & ") { it.fullName }} Wins",
                 fontFamily = PlayfairDisplayFontFamily,
                 fontWeight = FontWeight.Bold,
-                fontSize = 22.sp,
+                fontSize = 20.sp,
                 color = AntiqueBrassBright,
                 textAlign = TextAlign.Center
             )
             Text(
                 text = mode.title,
                 fontFamily = InterFontFamily,
-                fontSize = 11.sp,
+                fontSize = 10.sp,
                 color = IvoryTextMuted
             )
             HorizontalDivider(color = BrassBorderSubtle)
             Column(
                 modifier = Modifier.fillMaxWidth(),
-                verticalArrangement = Arrangement.spacedBy(4.dp)
+                verticalArrangement = Arrangement.spacedBy(3.dp)
             ) {
                 sorted.forEachIndexed { idx, seat ->
                     val score = totalScores[seat] ?: 0
@@ -314,7 +333,7 @@ fun GameOverOverlay(
                             .fillMaxWidth()
                             .clip(RoundedCornerShape(6.dp))
                             .background(if (idx == 0) ClubSurfaceElevated else Color.Transparent)
-                            .padding(horizontal = 10.dp, vertical = 5.dp),
+                            .padding(horizontal = 10.dp, vertical = 4.dp),
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
@@ -322,7 +341,7 @@ fun GameOverOverlay(
                             text = "${idx + 1}. ${seat.fullName}",
                             fontFamily = PlayfairDisplayFontFamily,
                             fontWeight = if (idx == 0) FontWeight.Bold else FontWeight.Normal,
-                            fontSize = 14.sp,
+                            fontSize = 13.sp,
                             color = if (seat == Seat.SOUTH) AntiqueBrassBright else IvoryText
                         )
                         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -338,7 +357,7 @@ fun GameOverOverlay(
                                 text = "$score pts",
                                 fontFamily = InterFontFamily,
                                 fontWeight = FontWeight.Bold,
-                                fontSize = 14.sp,
+                                fontSize = 13.sp,
                                 color = IvoryText
                             )
                         }
@@ -372,6 +391,64 @@ fun GameOverOverlay(
                         .testTag("play_again_button")
                 ) {
                     Text("Rematch", fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                }
+            }
+        }
+    }
+}
+
+@Composable
+fun ExitConfirmOverlay(
+    onCancel: () -> Unit,
+    onConfirmLeave: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    Surface(
+        modifier = modifier
+            .widthIn(min = 260.dp, max = 340.dp)
+            .testTag("exit_confirm_panel"),
+        color = ClubSurfaceDark.copy(alpha = 0.98f),
+        shape = RoundedCornerShape(14.dp),
+        border = BorderStroke(1.5.dp, AntiqueBrass)
+    ) {
+        Column(
+            modifier = Modifier.padding(horizontal = 18.dp, vertical = 14.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            Text(
+                text = "Leave Match?",
+                fontFamily = PlayfairDisplayFontFamily,
+                fontWeight = FontWeight.Bold,
+                fontSize = 17.sp,
+                color = AntiqueBrassBright
+            )
+            Text(
+                text = "Your current hand progress will be discarded.",
+                fontFamily = InterFontFamily,
+                fontSize = 12.sp,
+                color = IvoryTextMuted,
+                textAlign = TextAlign.Center
+            )
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                OutlinedButton(
+                    onClick = onCancel,
+                    border = BorderStroke(1.dp, BrassBorderSubtle),
+                    modifier = Modifier.heightIn(min = 48.dp)
+                ) {
+                    Text("Stay", color = IvoryText, fontSize = 12.sp)
+                }
+                Button(
+                    onClick = onConfirmLeave,
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = BustedRedDark,
+                        contentColor = IvoryText
+                    ),
+                    modifier = Modifier
+                        .heightIn(min = 48.dp)
+                        .testTag("confirm_leave_button")
+                ) {
+                    Text("Leave", fontWeight = FontWeight.Bold, fontSize = 12.sp)
                 }
             }
         }

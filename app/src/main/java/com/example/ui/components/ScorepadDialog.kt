@@ -6,10 +6,8 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
@@ -67,37 +65,40 @@ fun ScorepadDialog(
     ) {
         Surface(
             modifier = Modifier
-                .fillMaxWidth(0.92f)
-                .widthIn(max = 620.dp)
-                .heightIn(max = 480.dp)
+                .fillMaxWidth(0.90f)
+                .widthIn(max = 580.dp)
+                .fillMaxHeight(0.86f)
                 .testTag("scorepad_dialog"),
-            shape = RoundedCornerShape(14.dp),
+            shape = RoundedCornerShape(12.dp),
             color = LedgerPaper,
-            border = BorderStroke(2.dp, AntiqueBrass)
+            border = BorderStroke(1.8.dp, AntiqueBrass)
         ) {
             Column {
-                // Header
+                // Compact Header
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
                         .background(LedgerHeaderBg)
-                        .padding(start = 16.dp, end = 6.dp, top = 8.dp, bottom = 8.dp),
+                        .padding(start = 14.dp, end = 2.dp, top = 2.dp, bottom = 2.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.SpaceBetween
                 ) {
-                    Column {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
                         Text(
                             text = "Scribe's Notebook",
                             fontFamily = PlayfairDisplayFontFamily,
                             fontWeight = FontWeight.Bold,
-                            fontSize = 19.sp,
+                            fontSize = 16.sp,
                             color = LedgerInk
                         )
                         Text(
-                            text = "${mode.title} · Bid / Won · +Pts",
+                            text = "Won/Bid · Total",
                             fontFamily = InterFontFamily,
-                            fontSize = 11.sp,
-                            color = LedgerInk.copy(alpha = 0.72f)
+                            fontSize = 10.sp,
+                            color = LedgerInk.copy(alpha = 0.7f)
                         )
                     }
                     IconButton(
@@ -112,50 +113,49 @@ fun ScorepadDialog(
                     }
                 }
 
-                // Column Headers: Hand | N | E | S | W
+                // Compact Column Headers: Hand | N | E | S | W
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .background(LedgerHeaderBg.copy(alpha = 0.65f))
-                        .padding(horizontal = 12.dp, vertical = 6.dp),
+                        .background(LedgerHeaderBg.copy(alpha = 0.6f))
+                        .padding(horizontal = 10.dp, vertical = 4.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Text(
                         text = "Hand",
                         fontFamily = LibreBaskervilleFontFamily,
                         fontWeight = FontWeight.Bold,
-                        fontSize = 12.sp,
+                        fontSize = 11.sp,
                         color = LedgerInk,
-                        modifier = Modifier.weight(0.9f)
+                        modifier = Modifier.weight(0.82f)
                     )
                     ledgerColumns.forEach { seat ->
                         Text(
                             text = seat.shortCode,
                             fontFamily = LibreBaskervilleFontFamily,
                             fontWeight = FontWeight.Bold,
-                            fontSize = 13.sp,
+                            fontSize = 12.sp,
                             color = if (seat == Seat.SOUTH) ClassicClubRed else LedgerInk,
                             textAlign = TextAlign.Center,
                             modifier = Modifier.weight(1f)
                         )
                     }
                 }
-                HorizontalDivider(color = LedgerRuleLine, thickness = 1.dp)
+                HorizontalDivider(color = LedgerRuleLine, thickness = 0.8.dp)
 
-                // Body rows
+                // Body rows — compact single-line per hand!
                 if (handHistory.isEmpty()) {
                     Box(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .weight(1f, fill = false)
-                            .padding(vertical = 32.dp),
+                            .weight(1f),
                         contentAlignment = Alignment.Center
                     ) {
                         Text(
                             text = "No completed hands recorded yet.",
                             fontFamily = PlayfairDisplayFontFamily,
                             fontStyle = FontStyle.Italic,
-                            fontSize = 14.sp,
+                            fontSize = 13.sp,
                             color = LedgerInk.copy(alpha = 0.6f)
                         )
                     }
@@ -163,7 +163,7 @@ fun ScorepadDialog(
                     LazyColumn(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .weight(1f, fill = false)
+                            .weight(1f)
                     ) {
                         itemsIndexed(handHistory) { idx, record ->
                             val bg = if (idx % 2 == 1) LedgerRowAlt else LedgerPaper
@@ -171,72 +171,67 @@ fun ScorepadDialog(
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .background(bg)
-                                    .padding(horizontal = 12.dp, vertical = 6.dp),
+                                    .padding(horizontal = 10.dp, vertical = 4.dp),
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
-                                Column(modifier = Modifier.weight(0.9f)) {
-                                    Text(
-                                        text = if (record.isTieBreaker) "TB" else "#${record.handNumber}",
-                                        fontFamily = LibreBaskervilleFontFamily,
-                                        fontWeight = FontWeight.Bold,
-                                        fontSize = 12.sp,
-                                        color = LedgerInk
-                                    )
-                                    Text(
-                                        text = "${record.cardsDealt}c ${record.trumpSuit.symbol}",
-                                        fontFamily = InterFontFamily,
-                                        fontSize = 10.sp,
-                                        color = if (record.trumpSuit.isRed) ClassicClubRed else LedgerInk.copy(alpha = 0.72f)
-                                    )
-                                }
+                                Text(
+                                    text = "${if (record.isTieBreaker) "TB" else "#${record.handNumber}"} ${record.cardsDealt}${record.trumpSuit.symbol}",
+                                    fontFamily = InterFontFamily,
+                                    fontWeight = FontWeight.SemiBold,
+                                    fontSize = 11.sp,
+                                    color = if (record.trumpSuit.isRed) ClassicClubRed else LedgerInk,
+                                    maxLines = 1,
+                                    modifier = Modifier.weight(0.82f)
+                                )
                                 ledgerColumns.forEach { seat ->
                                     val cell = record.scores[seat]
-                                    Column(
-                                        modifier = Modifier.weight(1f),
-                                        horizontalAlignment = Alignment.CenterHorizontally
-                                    ) {
-                                        if (cell != null) {
+                                    if (cell != null) {
+                                        Row(
+                                            modifier = Modifier.weight(1f),
+                                            horizontalArrangement = Arrangement.Center,
+                                            verticalAlignment = Alignment.CenterVertically
+                                        ) {
                                             Text(
-                                                text = "${cell.bid}/${cell.tricks} (+${cell.points})",
+                                                text = "${cell.tricks}/${cell.bid}",
                                                 fontFamily = InterFontFamily,
                                                 fontWeight = if (cell.exact) FontWeight.Bold else FontWeight.Normal,
                                                 fontSize = 10.sp,
-                                                color = if (cell.exact) LedgerInk else ClassicClubRed,
-                                                textAlign = TextAlign.Center
+                                                color = if (cell.exact) LedgerInk.copy(alpha = 0.72f) else ClassicClubRed,
+                                                maxLines = 1
                                             )
                                             Text(
-                                                text = "${cell.cumulative}",
+                                                text = "  ${cell.cumulative}",
                                                 fontFamily = LibreBaskervilleFontFamily,
                                                 fontWeight = FontWeight.Bold,
-                                                fontSize = 12.sp,
+                                                fontSize = 11.sp,
                                                 color = LedgerInk,
-                                                textAlign = TextAlign.Center
+                                                maxLines = 1
                                             )
                                         }
                                     }
                                 }
                             }
-                            HorizontalDivider(color = LedgerRuleLine.copy(alpha = 0.6f), thickness = 0.6.dp)
+                            HorizontalDivider(color = LedgerRuleLine.copy(alpha = 0.5f), thickness = 0.5.dp)
                         }
                     }
                 }
 
-                // Totals Footer
-                HorizontalDivider(color = LedgerInk.copy(alpha = 0.45f), thickness = 1.2.dp)
+                // Totals Footer (always anchored at bottom)
+                HorizontalDivider(color = LedgerInk.copy(alpha = 0.45f), thickness = 1.dp)
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
                         .background(LedgerHeaderBg)
-                        .padding(horizontal = 12.dp, vertical = 8.dp),
+                        .padding(horizontal = 10.dp, vertical = 6.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Text(
                         text = "TOTAL",
                         fontFamily = LibreBaskervilleFontFamily,
                         fontWeight = FontWeight.Bold,
-                        fontSize = 12.sp,
+                        fontSize = 11.sp,
                         color = LedgerInk,
-                        modifier = Modifier.weight(0.9f)
+                        modifier = Modifier.weight(0.82f)
                     )
                     ledgerColumns.forEach { seat ->
                         val sc = totalScores[seat] ?: 0
@@ -244,7 +239,7 @@ fun ScorepadDialog(
                             text = "$sc",
                             fontFamily = LibreBaskervilleFontFamily,
                             fontWeight = FontWeight.Bold,
-                            fontSize = 15.sp,
+                            fontSize = 14.sp,
                             color = if (sc == leaderScore && leaderScore > 0) ClassicClubRed else LedgerInk,
                             textAlign = TextAlign.Center,
                             modifier = Modifier.weight(1f)
@@ -254,12 +249,12 @@ fun ScorepadDialog(
 
                 // English Club Differences from Leader at game end in Classic 1930 mode
                 if (showLeaderDiffs) {
-                    HorizontalDivider(color = LedgerRuleLine, thickness = 1.dp)
+                    HorizontalDivider(color = LedgerRuleLine, thickness = 0.8.dp)
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
                             .background(LedgerPaper)
-                            .padding(horizontal = 12.dp, vertical = 7.dp),
+                            .padding(horizontal = 10.dp, vertical = 5.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Text(
@@ -267,9 +262,9 @@ fun ScorepadDialog(
                             fontFamily = PlayfairDisplayFontFamily,
                             fontStyle = FontStyle.Italic,
                             fontWeight = FontWeight.SemiBold,
-                            fontSize = 11.sp,
+                            fontSize = 10.sp,
                             color = LedgerInk.copy(alpha = 0.8f),
-                            modifier = Modifier.weight(0.9f)
+                            modifier = Modifier.weight(0.82f)
                         )
                         ledgerColumns.forEach { seat ->
                             val diff = (totalScores[seat] ?: 0) - leaderScore
@@ -277,14 +272,13 @@ fun ScorepadDialog(
                                 text = if (diff == 0) "Leader" else "$diff",
                                 fontFamily = InterFontFamily,
                                 fontWeight = if (diff == 0) FontWeight.Bold else FontWeight.Medium,
-                                fontSize = 11.sp,
+                                fontSize = 10.sp,
                                 color = if (diff == 0) LedgerInk else ClassicClubRed,
                                 textAlign = TextAlign.Center,
                                 modifier = Modifier.weight(1f)
                             )
                         }
                     }
-                    Spacer(modifier = Modifier.height(2.dp))
                 }
             }
         }

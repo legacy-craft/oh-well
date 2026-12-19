@@ -13,6 +13,7 @@ import com.example.game.CryptoDeck
 import com.example.game.GameMode
 import com.example.game.GamePhase
 import com.example.game.GameRules
+import com.example.game.GameSpeed
 import com.example.game.GameUiState
 import com.example.game.HandRecord
 import com.example.game.ModeDifficultyStats
@@ -39,6 +40,7 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
         GameUiState(
             mode = repository.loadMode(),
             difficulty = repository.loadDifficulty(),
+            gameSpeed = repository.loadSpeed(),
             isMuted = repository.loadMuted(),
             stats = repository.loadStats()
         )
@@ -48,6 +50,8 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
     private var activeBotJob: Job? = null
     private var trumpTapTimestamps = ArrayDeque<Long>()
     private var pendingShuffledDeck: List<Card> = emptyList()
+    private var pendingCutDeck: List<Card> = emptyList()
+    private var pendingCutSummary: String = ""
 
     init {
         audio.isMuted = _uiState.value.isMuted
@@ -67,6 +71,12 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
         audio.unlock()
         repository.saveDifficulty(difficulty)
         _uiState.update { it.copy(difficulty = difficulty) }
+    }
+
+    fun selectSpeed(speed: GameSpeed) {
+        audio.unlock()
+        repository.saveSpeed(speed)
+        _uiState.update { it.copy(gameSpeed = speed) }
     }
 
     fun toggleMute() {
@@ -91,12 +101,26 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
         _uiState.update { it.copy(stats = fresh) }
     }
 
+    fun requestReturnMenu() {
+        val state = _uiState.value
+        if (state.phase == GamePhase.GAME_OVER || state.phase == GamePhase.MENU) {
+            returnToMenu()
+        } else {
+            _uiState.update { it.copy(showExitConfirm = true) }
+        }
+    }
+
+    fun cancelExitConfirm() {
+        _uiState.update { it.copy(showExitConfirm = false) }
+    }
+
     fun returnToMenu() {
         activeBotJob?.cancel()
         _uiState.update {
             it.copy(
                 phase = GamePhase.MENU,
                 showScorepad = false,
+                showExitConfirm = false,
                 diagnosticMode = false,
                 ohWellFlashes = emptySet(),
                 sadTromboneSeats = emptySet()
@@ -251,6 +275,7 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     private suspend fun executeCutAndDeal(cutIndex: Int, cutter: Seat) {
+        val speed = _uiState.value.gameSpeed
         audio.playDeckCut()
         _uiState.update {
             it.copy(
@@ -259,7 +284,7 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
                 statusMessage = "${cutter.fullName} cuts at $cutIndex…"
             )
         }
-        delay(620L)
+        delay(speed.cutAnimMs)
         val snapshot = _uiState.value
         if (snapshot.phase != GamePhase.CUTTING) return
 
@@ -268,12 +293,65 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
         // Genuine cyclic shift of the CSPRNG Fisher-Yates deck
         val cutDeck = baseDeck.drop(safeCut) + baseDeck.take(safeCut)
         val cutSummary = "Cut @$safeCut (${cutter.shortCode})"
+        pendingCutDeck = cutDeck
+        pendingCutSummary = cutSummary
+
+        // Animate round-by-round clockwise dealing before entering BIDDING
+        val cardsEach = GameRules.cardsForHand(snapshot.mode, snapshot.handNumber, snapshot.isTieBreaker)
+        val counts = Seat.entries.associateWith { 0 }.toMutableMap()
+        _uiState.update {
+            it.copy(
+                phase = GamePhase.DEALING,
+                isCutAnimating = false,
+                lastCutSummary = cutSummary,
+                dealingTargetSeat = null,
+                dealingDealtCounts = counts.toMap(),
+                statusMessage = "Dealing $cardsEach cards each…"
+            )
+        }
+
+        // Visual dealing sequence (1 packet per seat-round for crisp rhythm, capped comfortably)
+        val visualRounds = minOf(cardsEach, if (cardsEach > 7) 7 else cardsEach)
+        for (r in 1..visualRounds) {
+            val shownPerSeat = ((r * cardsEach) / visualRounds)
+            var seat = snapshot.dealer.next()
+            repeat(4) {
+                if (_uiState.value.phase != GamePhase.DEALING) return
+                counts[seat] = shownPerSeat
+                audio.playDealTick()
+                _uiState.update {
+                    it.copy(
+                        dealingTargetSeat = seat,
+                        dealingDealtCounts = counts.toMap()
+                    )
+                }
+                delay(speed.dealStepMs)
+                seat = seat.next()
+            }
+        }
+        delay(160L)
+        if (_uiState.value.phase != GamePhase.DEALING) return
+
         dealCutDeck(
             deck = cutDeck,
             handNumber = snapshot.handNumber,
             dealer = snapshot.dealer,
             isTieBreaker = snapshot.isTieBreaker,
             cutSummary = cutSummary
+        )
+    }
+
+    fun skipDealing() {
+        val snapshot = _uiState.value
+        if (snapshot.phase != GamePhase.DEALING) return
+        activeBotJob?.cancel()
+        val deck = pendingCutDeck.ifEmpty { CryptoDeck.shuffleFisherYates() }
+        dealCutDeck(
+            deck = deck,
+            handNumber = snapshot.handNumber,
+            dealer = snapshot.dealer,
+            isTieBreaker = snapshot.isTieBreaker,
+            cutSummary = pendingCutSummary
         )
     }
 
@@ -381,7 +459,7 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
     private fun scheduleBotBid(seat: Seat) {
         activeBotJob?.cancel()
         activeBotJob = viewModelScope.launch {
-            delay(460L)
+            delay(_uiState.value.gameSpeed.botBidMs)
             val snapshot = _uiState.value
             if (snapshot.phase != GamePhase.BIDDING || snapshot.currentTurn != seat) return@launch
             val hand = snapshot.hands[seat] ?: return@launch
@@ -443,7 +521,7 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
     private fun scheduleBotPlay(seat: Seat) {
         activeBotJob?.cancel()
         activeBotJob = viewModelScope.launch {
-            delay(if (_uiState.value.difficultyForSeat(seat) == BotDifficulty.HARD) 420L else 520L)
+            delay(_uiState.value.gameSpeed.botPlayMs)
             val snapshot = _uiState.value
             if (snapshot.phase != GamePhase.PLAYING || snapshot.currentTurn != seat) return@launch
             val hand = snapshot.hands[seat] ?: return@launch
@@ -521,7 +599,7 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
     private fun resolveTrickAfterPause(winner: Seat) {
         activeBotJob?.cancel()
         activeBotJob = viewModelScope.launch {
-            delay(1050L)
+            delay(_uiState.value.gameSpeed.trickPauseMs)
             val state = _uiState.value
             if (state.phase != GamePhase.TRICK_RESOLVING) return@launch
 

@@ -13,13 +13,9 @@ import kotlin.math.sin
 import kotlin.random.Random
 
 /**
- * 100% offline procedural PCM sound engine (Android AudioTrack, zero external audio assets).
- * Synthesizes:
- * - Card placement thump on green baize felt (subtle pitch jitter, fuller body for trumps)
- * - Trick collection soft felt whoosh/rustle
- * - Classic 1930 missed bid sober low club chord
- * - Modern missed bid ironic descending motif
- * - Modern "0 bid, 1 trick" sad trombone wah-wah-wah
+ * 100% offline warm acoustic PCM sound synthesizer (zero external audio files).
+ * Uses cascaded 2-pole low-pass filtering on noise and strictly rounded harmonic
+ * envelopes to avoid any harsh or metallic overtones.
  */
 class ClubAudioEngine {
     private val sampleRate = 22050
@@ -28,118 +24,148 @@ class ClubAudioEngine {
     @Volatile
     var isMuted: Boolean = false
 
-    @Volatile
-    private var unlocked: Boolean = false
-
     fun unlock() {
-        unlocked = true
+        // Placeholder hook called on user interaction
     }
 
+    /** Soft muted wool-felt tap when dealing each card round. */
+    fun playDealTick() {
+        if (isMuted) return
+        scope.launch {
+            val durationMs = 55
+            val count = (sampleRate * durationMs) / 1000
+            val buffer = ShortArray(count)
+            val alpha = 0.08
+            var lp1 = 0.0
+            var lp2 = 0.0
+            val bodyFreq = 115.0 + Random.nextDouble() * 24.0
+
+            for (i in 0 until count) {
+                val t = i.toDouble() / sampleRate
+                val white = Random.nextDouble() * 2.0 - 1.0
+                lp1 += alpha * (white - lp1)
+                lp2 += alpha * (lp1 - lp2)
+                val attack = (t / 0.006).coerceAtMost(1.0)
+                val env = attack * exp(-t * 55.0)
+                val body = sin(2.0 * PI * bodyFreq * t) * 0.25 * exp(-t * 60.0)
+                val sample = (lp2 * env * 1.1 + body) * 0.52
+                buffer[i] = (sample.coerceIn(-1.0, 1.0) * Short.MAX_VALUE).toInt().toShort()
+            }
+            playPcm(buffer)
+        }
+    }
+
+    /** Warm cushioned thump simulating a card landing on green baize felt. */
     fun playCardLay(isTrump: Boolean) {
         if (isMuted) return
-        unlocked = true
         scope.launch {
             val durationMs = if (isTrump) 115 else 85
             val count = (sampleRate * durationMs) / 1000
             val buffer = ShortArray(count)
-            val pitchScale = 0.90 + Random.nextDouble() * 0.22
-            val baseFreq = (if (isTrump) 118.0 else 152.0) * pitchScale
-            var lpState = 0.0
-            val lpAlpha = if (isTrump) 0.19 else 0.25
+            val pitchScale = 0.92 + Random.nextDouble() * 0.16
+            val baseFreq = (if (isTrump) 104.0 else 128.0) * pitchScale
+            val alpha = if (isTrump) 0.07 else 0.095
+            var lp1 = 0.0
+            var lp2 = 0.0
 
             for (i in 0 until count) {
                 val t = i.toDouble() / sampleRate
-                // Filtered noise simulating wool felt brush
+                val attack = (t / 0.007).coerceAtMost(1.0)
+                // Double-pole filtered soft wool noise (no metallic fizz)
                 val white = Random.nextDouble() * 2.0 - 1.0
-                lpState += lpAlpha * (white - lpState)
-                val noiseEnv = exp(-t * if (isTrump) 32.0 else 44.0)
-                // Warm body thump
-                val bodyFreq = baseFreq * exp(-t * 14.0)
-                val body = sin(2.0 * PI * bodyFreq * t) * exp(-t * if (isTrump) 26.0 else 36.0)
-                val sample = (lpState * noiseEnv * 0.55 + body * (if (isTrump) 0.62 else 0.44))
-                buffer[i] = (sample.coerceIn(-1.0, 1.0) * Short.MAX_VALUE * 0.72).toInt().toShort()
+                lp1 += alpha * (white - lp1)
+                lp2 += alpha * (lp1 - lp2)
+                val noiseEnv = attack * exp(-t * if (isTrump) 32.0 else 44.0)
+                // Rounded wooden-table thump
+                val bodyFreq = baseFreq * exp(-t * 10.0)
+                val body = sin(2.0 * PI * bodyFreq * t) * attack * exp(-t * if (isTrump) 22.0 else 30.0)
+                val sample = lp2 * noiseEnv * 0.95 + body * (if (isTrump) 0.42 else 0.28)
+                buffer[i] = (sample.coerceIn(-1.0, 1.0) * Short.MAX_VALUE * 0.56).toInt().toShort()
             }
             playPcm(buffer)
         }
     }
 
+    /** Gentle velvet felt whoosh when sweeping the 4 trick cards to the winner. */
     fun playTrickSweep() {
         if (isMuted) return
-        unlocked = true
         scope.launch {
-            val durationMs = 240
+            val durationMs = 260
             val count = (sampleRate * durationMs) / 1000
             val buffer = ShortArray(count)
-            var lpState = 0.0
+            var lp1 = 0.0
+            var lp2 = 0.0
             for (i in 0 until count) {
                 val p = i.toDouble() / count
                 val env = sin(PI * p) * sin(PI * p)
-                val alpha = 0.08 + 0.18 * sin(PI * p)
+                val alpha = 0.04 + 0.06 * sin(PI * p)
                 val white = Random.nextDouble() * 2.0 - 1.0
-                lpState += alpha * (white - lpState)
-                buffer[i] = (lpState * env * 0.62 * Short.MAX_VALUE).toInt().toShort()
+                lp1 += alpha * (white - lp1)
+                lp2 += alpha * (lp1 - lp2)
+                buffer[i] = ((lp2 * env * 1.45).coerceIn(-1.0, 1.0) * Short.MAX_VALUE * 0.48).toInt().toShort()
             }
             playPcm(buffer)
         }
     }
 
+    /** Soft two-stage deck split and cushioned re-stack thud. */
     fun playDeckCut() {
         if (isMuted) return
-        unlocked = true
         scope.launch {
-            val durationMs = 270
+            val durationMs = 300
             val count = (sampleRate * durationMs) / 1000
             val buffer = ShortArray(count)
-            var lpState = 0.0
+            var lp1 = 0.0
+            var lp2 = 0.0
             for (i in 0 until count) {
                 val t = i.toDouble() / sampleRate
                 val white = Random.nextDouble() * 2.0 - 1.0
-                val alpha = if (t < 0.14) 0.22 else 0.16
-                lpState += alpha * (white - lpState)
-                // Stage 1: crisp split slide; Stage 2: re-stack soft thud on green baize
-                val slideEnv = if (t < 0.13) sin(PI * (t / 0.13)) * 0.55 else 0.0
-                val stackT = (t - 0.15).coerceAtLeast(0.0)
-                val stackNoise = if (t >= 0.15) lpState * exp(-stackT * 36.0) * 0.65 else 0.0
-                val stackThud = if (t >= 0.15) {
-                    sin(2.0 * PI * 128.0 * exp(-stackT * 10.0) * stackT) * exp(-stackT * 30.0) * 0.42
+                val alpha = if (t < 0.15) 0.07 else 0.055
+                lp1 += alpha * (white - lp1)
+                lp2 += alpha * (lp1 - lp2)
+                val slideEnv = if (t < 0.14) sin(PI * (t / 0.14)) * 0.95 else 0.0
+                val stackT = (t - 0.17).coerceAtLeast(0.0)
+                val stackNoise = if (t >= 0.17) lp2 * exp(-stackT * 30.0) * 1.1 else 0.0
+                val stackThud = if (t >= 0.17) {
+                    val atk = (stackT / 0.008).coerceAtMost(1.0)
+                    sin(2.0 * PI * 102.0 * exp(-stackT * 8.0) * stackT) * atk * exp(-stackT * 26.0) * 0.34
                 } else 0.0
-                val sample = lpState * slideEnv + stackNoise + stackThud
-                buffer[i] = (sample.coerceIn(-1.0, 1.0) * Short.MAX_VALUE * 0.72).toInt().toShort()
+                val sample = lp2 * slideEnv + stackNoise + stackThud
+                buffer[i] = (sample.coerceIn(-1.0, 1.0) * Short.MAX_VALUE * 0.56).toInt().toShort()
             }
             playPcm(buffer)
         }
     }
 
+    /** Warm, sober mellow low A-minor triad (pure sine/warm octave, zero metallic beat). */
     fun playClassicOhWellChord() {
         if (isMuted) return
-        unlocked = true
         scope.launch {
-            val durationMs = 820
+            val durationMs = 880
             val count = (sampleRate * durationMs) / 1000
             val buffer = ShortArray(count)
-            // Sober English club minor-6th low chord (D3, F3, A3, B2)
-            val freqs = doubleArrayOf(123.47, 146.83, 174.61, 220.0)
+            val freqs = doubleArrayOf(110.0, 164.81, 220.0, 261.63) // A2, E3, A3, C4
             for (i in 0 until count) {
                 val t = i.toDouble() / sampleRate
-                val attack = (t / 0.04).coerceAtMost(1.0)
-                val decay = exp(-t * 3.1)
+                val attack = (t / 0.065).coerceAtMost(1.0)
+                val decay = exp(-t * 2.8)
                 var sum = 0.0
                 for (f in freqs) {
-                    sum += sin(2.0 * PI * f * t) * 0.75 + sin(2.0 * PI * f * 2.0 * t) * 0.12
+                    sum += sin(2.0 * PI * f * t)
                 }
                 val sample = (sum / freqs.size) * attack * decay
-                buffer[i] = (sample.coerceIn(-1.0, 1.0) * Short.MAX_VALUE * 0.55).toInt().toShort()
+                buffer[i] = (sample.coerceIn(-1.0, 1.0) * Short.MAX_VALUE * 0.38).toInt().toShort()
             }
             playPcm(buffer)
         }
     }
 
+    /** Gentle rounded descending woodwind motif (pure soft tones, no tinny harmonics). */
     fun playModernMissedMotif() {
         if (isMuted) return
-        unlocked = true
         scope.launch {
-            val notes = doubleArrayOf(311.13, 277.18, 246.94) // Eb4 -> C#4 -> B3 ironic drop
-            val noteMs = 155
+            val notes = doubleArrayOf(293.66, 261.63, 220.0) // D4 -> C4 -> A3
+            val noteMs = 190
             val totalSamples = (sampleRate * noteMs * notes.size) / 1000
             val buffer = ShortArray(totalSamples)
             var idx = 0
@@ -148,29 +174,28 @@ class ClubAudioEngine {
                 for (i in 0 until nCount) {
                     if (idx >= totalSamples) break
                     val t = i.toDouble() / sampleRate
-                    val env = (t / 0.015).coerceAtMost(1.0) * exp(-t * 7.5)
-                    val tone = sin(2.0 * PI * freq * t) * 0.75 +
-                        sin(2.0 * PI * freq * 2.0 * t) * 0.18 +
-                        sin(2.0 * PI * freq * 3.0 * t) * 0.07
-                    buffer[idx++] = (tone * env * 0.48 * Short.MAX_VALUE).toInt().toShort()
+                    val attack = (t / 0.025).coerceAtMost(1.0)
+                    val release = (1.0 - (i.toDouble() / nCount)).coerceAtLeast(0.0)
+                    val env = attack * release * exp(-t * 4.2)
+                    val tone = sin(2.0 * PI * freq * t) * 0.88 + sin(2.0 * PI * freq * 0.5 * t) * 0.12
+                    buffer[idx++] = (tone * env * 0.34 * Short.MAX_VALUE).toInt().toShort()
                 }
             }
             playPcm(buffer)
         }
     }
 
+    /** Warm, soft muted-horn "wah-wah-wah" sad trombone (no harsh sawtooth buzz). */
     fun playSadTrombone() {
         if (isMuted) return
-        unlocked = true
         scope.launch {
-            // Classic "wah - wah - wah - waaaah" (D4 -> C#4 -> C4 -> B3 glide with vibrato)
             val segments = listOf(
-                Triple(293.66, 286.0, 260),
-                Triple(277.18, 270.0, 260),
-                Triple(261.63, 255.0, 270),
-                Triple(246.94, 212.0, 620)
+                Triple(261.63, 254.0, 270), // C4
+                Triple(246.94, 239.0, 270), // B3
+                Triple(233.08, 225.0, 290), // Bb3
+                Triple(220.00, 188.0, 640)  // A3 -> slide gently down
             )
-            val gapMs = 45
+            val gapMs = 55
             val gapSamples = (sampleRate * gapMs) / 1000
             val totalSamples = segments.sumOf { (sampleRate * it.third) / 1000 + gapSamples }
             val buffer = ShortArray(totalSamples)
@@ -185,18 +210,15 @@ class ClubAudioEngine {
                     if (idx >= totalSamples) break
                     val p = i.toDouble() / nSamples
                     val t = i.toDouble() / sampleRate
-                    val vibrato = if (isLast) sin(2.0 * PI * 6.0 * t) * 5.0 * p else 0.0
+                    val vibrato = if (isLast) sin(2.0 * PI * 5.2 * t) * 3.8 * p else 0.0
                     val f = startF + (endF - startF) * p + vibrato
                     phase += 2.0 * PI * f / sampleRate
-                    val attack = (p / 0.12).coerceAtMost(1.0)
-                    val release = if (isLast) (1.0 - p * p).coerceAtLeast(0.0) else ((1.0 - p) / 0.2).coerceAtMost(1.0)
+                    val attack = (p / 0.18).coerceAtMost(1.0)
+                    val release = if (isLast) (1.0 - p * p).coerceAtLeast(0.0) else ((1.0 - p) / 0.25).coerceAtMost(1.0)
                     val env = attack * release
-                    // Warm brass-like harmonic stack (muted sawtooth feel)
-                    val brass = (sin(phase) * 0.60 +
-                        sin(phase * 2.0) * 0.28 +
-                        sin(phase * 3.0) * 0.16 +
-                        sin(phase * 4.0) * 0.08) * (0.65 + 0.35 * sin(PI * p))
-                    buffer[idx++] = (brass * env * 0.45 * Short.MAX_VALUE).toInt().toShort()
+                    // Warm rounded horn: dominant fundamental + subtle gentle 2nd harmonic only
+                    val horn = (sin(phase) * 0.82 + sin(phase * 2.0) * 0.18 * (0.5 + 0.5 * sin(PI * p)))
+                    buffer[idx++] = (horn * env * 0.36 * Short.MAX_VALUE).toInt().toShort()
                 }
                 idx = (idx + gapSamples).coerceAtMost(totalSamples)
             }

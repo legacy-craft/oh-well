@@ -63,8 +63,10 @@ import com.example.game.GamePhase
 import com.example.game.GameUiState
 import com.example.game.Seat
 import com.example.ui.components.CompactBidSelector
+import com.example.ui.components.DealingOverlay
 import com.example.ui.components.DeckCutOverlay
 import com.example.ui.components.DiagnosticOverlay
+import com.example.ui.components.ExitConfirmOverlay
 import com.example.ui.components.GameOverOverlay
 import com.example.ui.components.HandSummaryBanner
 import com.example.ui.components.PlayerBadge
@@ -75,6 +77,7 @@ import com.example.ui.theme.AntiqueBrass
 import com.example.ui.theme.AntiqueBrassBright
 import com.example.ui.theme.BrassBorderSubtle
 import com.example.ui.theme.ClubBaizeDeep
+import com.example.ui.theme.ClubOverlayScrim
 import com.example.ui.theme.ClubSurfaceDark
 import com.example.ui.theme.InterFontFamily
 import com.example.ui.theme.IvoryText
@@ -87,8 +90,11 @@ fun GameTableScreen(
     onOpenScorepad: () -> Unit,
     onToggleMute: () -> Unit,
     onReturnMenu: () -> Unit,
+    onCancelExit: () -> Unit,
+    onConfirmExit: () -> Unit,
     onSelectBid: (Int) -> Unit,
     onCutDeck: (Int) -> Unit,
+    onSkipDealing: () -> Unit,
     onPlayCard: (Card) -> Unit,
     onNextHand: () -> Unit,
     onNewMatch: () -> Unit,
@@ -96,6 +102,7 @@ fun GameTableScreen(
 ) {
     BackHandler {
         when {
+            state.showExitConfirm -> onCancelExit()
             state.showScorepad -> onOpenScorepad()
             else -> onReturnMenu()
         }
@@ -338,47 +345,6 @@ fun GameTableScreen(
                         )
                     }
 
-                    // Deck cutting ritual overlay (interactive for South, crisp animation for bots)
-                    if (state.phase == GamePhase.CUTTING) {
-                        DeckCutOverlay(
-                            mode = state.mode,
-                            dealer = state.dealer,
-                            cutter = state.cutter,
-                            targetCutIndex = state.cutIndex,
-                            isAnimating = state.isCutAnimating,
-                            onSouthCutConfirmed = onCutDeck,
-                            modifier = Modifier
-                                .align(Alignment.Center)
-                                .zIndex(10f)
-                        )
-                    }
-
-                    // Hand Summary / Game Over centered overlay
-                    if (state.phase == GamePhase.HAND_SUMMARY && state.lastHandSummaryRecord != null) {
-                        HandSummaryBanner(
-                            record = state.lastHandSummaryRecord,
-                            mode = state.mode,
-                            onNextHand = onNextHand,
-                            onOpenScorepad = onOpenScorepad,
-                            modifier = Modifier
-                                .align(Alignment.Center)
-                                .zIndex(10f)
-                        )
-                    }
-                    if (state.phase == GamePhase.GAME_OVER) {
-                        GameOverOverlay(
-                            mode = state.mode,
-                            winners = state.winners,
-                            totalScores = state.totalScores,
-                            onNewMatch = onNewMatch,
-                            onOpenScorepad = onOpenScorepad,
-                            onMainMenu = onReturnMenu,
-                            modifier = Modifier
-                                .align(Alignment.Center)
-                                .zIndex(10f)
-                        )
-                    }
-
                     // Easter Egg diagnostic overlay (5 rapid taps on trump badge)
                     androidx.compose.animation.AnimatedVisibility(
                         visible = state.diagnosticMode,
@@ -445,6 +411,62 @@ fun GameTableScreen(
                 }
             }
         }
+
+        // ===== FULL-SCREEN CENTERED MODAL OVERLAYS (never clipped by middle row height!) =====
+        val hasCenterModal = state.showExitConfirm ||
+            state.phase == GamePhase.CUTTING ||
+            state.phase == GamePhase.DEALING ||
+            (state.phase == GamePhase.HAND_SUMMARY && state.lastHandSummaryRecord != null) ||
+            state.phase == GamePhase.GAME_OVER
+
+        if (hasCenterModal) {
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .background(ClubOverlayScrim)
+                    .windowInsetsPadding(WindowInsets.safeDrawing)
+                    .padding(horizontal = 16.dp, vertical = 10.dp)
+                    .zIndex(20f),
+                contentAlignment = Alignment.Center
+            ) {
+                when {
+                    state.showExitConfirm -> ExitConfirmOverlay(
+                        onCancel = onCancelExit,
+                        onConfirmLeave = onConfirmExit
+                    )
+                    state.phase == GamePhase.CUTTING -> DeckCutOverlay(
+                        mode = state.mode,
+                        dealer = state.dealer,
+                        cutter = state.cutter,
+                        targetCutIndex = state.cutIndex,
+                        isAnimating = state.isCutAnimating,
+                        onSouthCutConfirmed = onCutDeck
+                    )
+                    state.phase == GamePhase.DEALING -> DealingOverlay(
+                        mode = state.mode,
+                        dealer = state.dealer,
+                        cardsEach = state.cardsInHand,
+                        targetSeat = state.dealingTargetSeat,
+                        dealtCounts = state.dealingDealtCounts,
+                        onSkip = onSkipDealing
+                    )
+                    state.phase == GamePhase.HAND_SUMMARY && state.lastHandSummaryRecord != null -> HandSummaryBanner(
+                        record = state.lastHandSummaryRecord,
+                        mode = state.mode,
+                        onNextHand = onNextHand,
+                        onOpenScorepad = onOpenScorepad
+                    )
+                    state.phase == GamePhase.GAME_OVER -> GameOverOverlay(
+                        mode = state.mode,
+                        winners = state.winners,
+                        totalScores = state.totalScores,
+                        onNewMatch = onNewMatch,
+                        onOpenScorepad = onOpenScorepad,
+                        onMainMenu = onConfirmExit
+                    )
+                }
+            }
+        }
     }
 }
 
@@ -456,10 +478,10 @@ private fun TrickCompassZone(
     compact: Boolean
 ) {
     val trickBySeat = state.currentTrick.associateBy { it.seat }
-    val zoneW = if (compact) 210.dp else 258.dp
-    val zoneH = if (compact) 128.dp else 160.dp
-    val offsetX = if (compact) 58.dp else 72.dp
-    val offsetY = if (compact) 24.dp else 32.dp
+    val zoneW = if (compact) 216.dp else 258.dp
+    val zoneH = if (compact) 116.dp else 152.dp
+    val offsetX = if (compact) 68.dp else 74.dp
+    val offsetY = if (compact) 19.dp else 28.dp
 
     Box(
         modifier = Modifier.size(width = zoneW, height = zoneH),
@@ -586,23 +608,30 @@ private fun SouthHandSingleRow(
         val baseCardW = if (compactHeight) 52.dp else 62.dp
         val cardH = if (compactHeight) 72.dp else 86.dp
 
-        // Calculate spacing so ALL cards fit cleanly on ONE SINGLE horizontal row
+        // Calculate suit-group breaks so alternating suits stay unmistakable without tiny duplicate suit symbols
+        val suitBreakCount = (1 until count).count { hand[it].suit != hand[it - 1].suit }
+        val suitGap = if (count >= 8) 5.dp else 8.dp
+        val totalSuitGap = suitGap * suitBreakCount
+
         val step = if (count <= 1) {
             0.dp
         } else {
-            val idealTotal = baseCardW * count + 6.dp * (count - 1)
+            val idealTotal = baseCardW * count + 6.dp * (count - 1) + totalSuitGap
             if (idealTotal <= availableW) {
                 baseCardW + 6.dp
             } else {
-                // Overlap neatly while keeping every top-left suit/rank index visible & tappable
-                ((availableW - baseCardW) / (count - 1)).coerceAtLeast(28.dp)
+                ((availableW - baseCardW - totalSuitGap) / (count - 1)).coerceAtLeast(26.dp)
             }
         }
-        val totalSpan = if (count <= 1) baseCardW else baseCardW + step * (count - 1)
+        val totalSpan = if (count <= 1) baseCardW else baseCardW + step * (count - 1) + totalSuitGap
         val startOffset = ((maxWidth - totalSpan) / 2f).coerceAtLeast(0.dp)
 
         Box(modifier = Modifier.fillMaxSize()) {
+            var accumulatedGap = 0.dp
             hand.forEachIndexed { index, card ->
+                if (index > 0 && hand[index].suit != hand[index - 1].suit) {
+                    accumulatedGap += suitGap
+                }
                 val isPlayable = !isMyTurnToPlay || card in playableCards
                 val liftDp by animateDpAsState(
                     targetValue = if (isMyTurnToPlay && isPlayable) (-6).dp else 0.dp,
@@ -624,7 +653,7 @@ private fun SouthHandSingleRow(
                     showExposedTrumpBadge = showExposed,
                     modifier = Modifier
                         .align(Alignment.BottomStart)
-                        .offset(x = startOffset + step * index, y = liftDp)
+                        .offset(x = startOffset + step * index + accumulatedGap, y = liftDp)
                         .zIndex(index.toFloat())
                         .testTag("hand_card_${card.id}")
                         .clickable(enabled = isMyTurnToPlay && isPlayable) {

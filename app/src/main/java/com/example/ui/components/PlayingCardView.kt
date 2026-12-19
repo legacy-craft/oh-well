@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -50,6 +51,12 @@ import com.example.ui.theme.ModernCardEdge
 import com.example.ui.theme.ModernInkBlack
 import com.example.ui.theme.ModernSuitRed
 
+/**
+ * Clean, overlap-free playing card face with generous breathing room:
+ * - Single bold top-left rank (no duplicate tiny suit symbols underneath or in the bottom corner)
+ * - Balanced single center suit glyph positioned strictly below the rank header
+ * - Differentiated classic 1930 warm ivory serif vs modern crisp white sans-serif
+ */
 @Composable
 fun PlayingCardFace(
     card: Card,
@@ -80,13 +87,10 @@ fun PlayingCardFace(
     val cornerRadius = (width.value * 0.11f).coerceIn(5f, 10f).dp
     val shape = RoundedCornerShape(cornerRadius)
 
-    val rankSize = if (compactIndices) {
-        (width.value * 0.25f).coerceIn(10f, 15f).sp
-    } else {
-        (width.value * 0.27f).coerceIn(11f, 18f).sp
-    }
-    val smallSuitSize = (width.value * 0.22f).coerceIn(9f, 15f).sp
-    val centerSuitSize = (width.value * 0.50f).coerceIn(16f, 34f).sp
+    val rankSize = (width.value * (if (compactIndices) 0.30f else 0.31f)).coerceIn(11f, 19f).sp
+    val centerSuitSize = (width.value * 0.42f).coerceIn(15f, 28f).sp
+    val padH = (width.value * 0.11f).coerceIn(3f, 6f).dp
+    val padTop = (height.value * 0.06f).coerceIn(2.5f, 5f).dp
 
     Surface(
         modifier = modifier
@@ -97,7 +101,7 @@ fun PlayingCardFace(
                 ambientColor = Color.Black,
                 spotColor = Color.Black
             )
-            .alpha(if (isPlayable) 1f else 0.54f),
+            .alpha(if (isPlayable) 1f else 0.50f),
         shape = shape,
         color = cardBg,
         border = BorderStroke(borderWidth, borderColor)
@@ -108,23 +112,22 @@ fun PlayingCardFace(
                 Canvas(
                     modifier = Modifier
                         .fillMaxSize()
-                        .padding((width.value * 0.06f).coerceIn(2f, 4f).dp)
+                        .padding((width.value * 0.06f).coerceIn(2f, 3.5f).dp)
                 ) {
                     drawRoundRect(
                         color = IvoryInnerFrame,
-                        cornerRadius = CornerRadius(6f, 6f),
-                        style = Stroke(width = 1.2f)
+                        cornerRadius = CornerRadius(5f, 5f),
+                        style = Stroke(width = 1.1f)
                     )
                 }
             }
 
-            // Top-left index (always crisp & legible, great when fanned in hand)
+            // Strictly separated two-zone vertical layout: rank top-left, single suit centered below
             Column(
                 modifier = Modifier
-                    .align(Alignment.TopStart)
-                    .padding(start = (width.value * 0.08f).coerceIn(2.5f, 5f).dp, top = (height.value * 0.04f).coerceIn(2f, 4f).dp),
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy((-3).dp)
+                    .fillMaxSize()
+                    .padding(horizontal = padH, vertical = padTop),
+                verticalArrangement = Arrangement.SpaceBetween
             ) {
                 Text(
                     text = card.rank.label,
@@ -133,46 +136,23 @@ fun PlayingCardFace(
                     fontSize = rankSize,
                     lineHeight = rankSize,
                     color = suitColor,
-                    maxLines = 1
+                    maxLines = 1,
+                    modifier = Modifier.fillMaxWidth()
                 )
-                Text(
-                    text = card.suit.symbol,
-                    fontSize = smallSuitSize,
-                    lineHeight = smallSuitSize,
-                    color = suitColor,
-                    maxLines = 1
-                )
-            }
 
-            // Center emblem
-            if (!compactIndices) {
-                Text(
-                    text = card.suit.symbol,
-                    fontSize = centerSuitSize,
-                    color = suitColor,
-                    textAlign = TextAlign.Center,
-                    modifier = Modifier.align(Alignment.Center)
-                )
-            }
-
-            // Bottom-right subtle mirrored index (compact mode keeps top-left dominant)
-            if (width >= 48.dp) {
-                Column(
+                Box(
                     modifier = Modifier
-                        .align(Alignment.BottomEnd)
-                        .padding(
-                            end = (width.value * 0.08f).coerceIn(2.5f, 5f).dp,
-                            bottom = (height.value * 0.04f).coerceIn(2f, 4f).dp
-                        ),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.spacedBy((-3).dp)
+                        .fillMaxWidth()
+                        .weight(1f)
+                        .padding(bottom = if (showExposedTrumpBadge) 10.dp else 2.dp),
+                    contentAlignment = Alignment.Center
                 ) {
                     Text(
                         text = card.suit.symbol,
-                        fontSize = (smallSuitSize.value * 0.85f).sp,
-                        lineHeight = (smallSuitSize.value * 0.85f).sp,
+                        fontSize = centerSuitSize,
+                        lineHeight = centerSuitSize,
                         color = suitColor,
-                        maxLines = 1
+                        textAlign = TextAlign.Center
                     )
                 }
             }
@@ -230,7 +210,6 @@ fun PlayingCardBack(
                 .background(mainBack)
         ) {
             if (isClassic) {
-                // Dark club-green & burgundy geometric diamond lattice
                 val step = 10f
                 var y = 0f
                 while (y < size.height) {
@@ -260,7 +239,6 @@ fun PlayingCardBack(
                     style = Stroke(width = 1.4f)
                 )
             } else {
-                // Clean contemporary minimal card back
                 drawRoundRect(
                     color = accent.copy(alpha = 0.55f),
                     topLeft = Offset(4f, 4f),

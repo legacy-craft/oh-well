@@ -81,9 +81,23 @@ enum class BotDifficulty(val label: String, val shortDesc: String) {
     MIXED("Mixed", "1 Easy, 1 Medium, 1 Hard (shuffled)")
 }
 
+enum class GameSpeed(
+    val label: String,
+    val botBidMs: Long,
+    val botPlayMs: Long,
+    val trickPauseMs: Long,
+    val cutAnimMs: Long,
+    val dealStepMs: Long
+) {
+    SLOW("Relaxed", botBidMs = 1250L, botPlayMs = 1400L, trickPauseMs = 2600L, cutAnimMs = 1350L, dealStepMs = 160L),
+    NORMAL("Club", botBidMs = 880L, botPlayMs = 980L, trickPauseMs = 1900L, cutAnimMs = 950L, dealStepMs = 110L),
+    FAST("Brisk", botBidMs = 560L, botPlayMs = 600L, trickPauseMs = 1250L, cutAnimMs = 650L, dealStepMs = 65L)
+}
+
 enum class GamePhase {
     MENU,
     CUTTING,
+    DEALING,
     BIDDING,
     PLAYING,
     TRICK_RESOLVING,
@@ -209,7 +223,11 @@ data class GameUiState(
     val botDiagnostics: Map<Seat, BotDiagnosticInfo> = emptyMap(),
     val stats: StatsData = StatsData(),
     val lastHandSummaryRecord: HandRecord? = null,
-    val seatDifficulties: Map<Seat, BotDifficulty> = emptyMap()
+    val seatDifficulties: Map<Seat, BotDifficulty> = emptyMap(),
+    val gameSpeed: GameSpeed = GameSpeed.NORMAL,
+    val dealingTargetSeat: Seat? = null,
+    val dealingDealtCounts: Map<Seat, Int> = emptyMap(),
+    val showExitConfirm: Boolean = false
 ) {
     fun difficultyForSeat(seat: Seat): BotDifficulty {
         val assigned = seatDifficulties[seat]

@@ -37,6 +37,7 @@ class MainActivity : ComponentActivity() {
                             state = state,
                             onSelectMode = viewModel::selectMode,
                             onSelectDifficulty = viewModel::selectDifficulty,
+                            onSelectSpeed = viewModel::selectSpeed,
                             onStartMatch = viewModel::startNewMatch,
                             onOpenStats = { viewModel.setStatsVisible(true) },
                             onToggleMute = viewModel::toggleMute
@@ -47,9 +48,12 @@ class MainActivity : ComponentActivity() {
                             onTrumpTap = viewModel::onTrumpIndicatorTapped,
                             onOpenScorepad = { viewModel.setScorepadVisible(!state.showScorepad) },
                             onToggleMute = viewModel::toggleMute,
-                            onReturnMenu = viewModel::returnToMenu,
+                            onReturnMenu = viewModel::requestReturnMenu,
+                            onCancelExit = viewModel::cancelExitConfirm,
+                            onConfirmExit = viewModel::returnToMenu,
                             onSelectBid = viewModel::submitSouthBid,
                             onCutDeck = viewModel::performSouthCut,
+                            onSkipDealing = viewModel::skipDealing,
                             onPlayCard = viewModel::playSouthCard,
                             onNextHand = viewModel::startNextHand,
                             onNewMatch = viewModel::startNewMatch

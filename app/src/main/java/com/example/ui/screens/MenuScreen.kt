@@ -58,6 +58,7 @@ import com.example.R
 import com.example.game.BotDifficulty
 import com.example.game.Card
 import com.example.game.GameMode
+import com.example.game.GameSpeed
 import com.example.game.GameUiState
 import com.example.game.Rank
 import com.example.game.Suit
@@ -79,6 +80,7 @@ fun MenuScreen(
     state: GameUiState,
     onSelectMode: (GameMode) -> Unit,
     onSelectDifficulty: (BotDifficulty) -> Unit,
+    onSelectSpeed: (GameSpeed) -> Unit,
     onStartMatch: () -> Unit,
     onOpenStats: () -> Unit,
     onToggleMute: () -> Unit,
@@ -265,7 +267,55 @@ fun MenuScreen(
                     }
                 }
 
-                Spacer(modifier = Modifier.height(if (isCompactHeight) 12.dp else 18.dp))
+                Spacer(modifier = Modifier.height(if (isCompactHeight) 6.dp else 10.dp))
+
+                // Table pace selector (default Club = ~2x slower & calmer than before)
+                Surface(
+                    color = ClubSurfaceDark.copy(alpha = 0.85f),
+                    shape = RoundedCornerShape(10.dp),
+                    border = BorderStroke(1.dp, BrassBorderSubtle)
+                ) {
+                    Row(
+                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        Text(
+                            text = "Table Pace",
+                            fontFamily = PlayfairDisplayFontFamily,
+                            fontWeight = FontWeight.SemiBold,
+                            fontSize = 11.sp,
+                            color = AntiqueBrass
+                        )
+                        GameSpeed.entries.forEach { sp ->
+                            val active = state.gameSpeed == sp
+                            Surface(
+                                color = if (active) AntiqueBrass else ClubSurfaceElevated,
+                                shape = RoundedCornerShape(7.dp),
+                                border = BorderStroke(1.dp, if (active) AntiqueBrassBright else BrassBorderSubtle),
+                                modifier = Modifier
+                                    .heightIn(min = 48.dp)
+                                    .testTag("speed_${sp.name.lowercase()}")
+                                    .clickable { onSelectSpeed(sp) }
+                            ) {
+                                Box(
+                                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Text(
+                                        text = sp.label,
+                                        fontFamily = InterFontFamily,
+                                        fontWeight = FontWeight.Bold,
+                                        fontSize = 11.sp,
+                                        color = if (active) ClubBaizeDeep else IvoryText
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+
+                Spacer(modifier = Modifier.height(if (isCompactHeight) 10.dp else 16.dp))
 
                 // Primary Action Row
                 Row(

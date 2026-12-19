@@ -3,13 +3,14 @@ package com.example.data
 import android.content.Context
 import com.example.game.BotDifficulty
 import com.example.game.GameMode
+import com.example.game.GameSpeed
 import com.example.game.ModeDifficultyStats
 import com.example.game.StatsData
 import com.example.game.Suit
 import org.json.JSONObject
 
 /**
- * Persists audio preferences, selected mode/difficulty, and offline match statistics
+ * Persists audio preferences, selected mode/difficulty/speed, and offline match statistics
  * locally via SharedPreferences + JSON (100% offline, zero extra dependencies).
  */
 class StatsRepository(context: Context) {
@@ -37,6 +38,15 @@ class StatsRepository(context: Context) {
 
     fun saveDifficulty(difficulty: BotDifficulty) {
         prefs.edit().putString(KEY_DIFFICULTY, difficulty.name).apply()
+    }
+
+    fun loadSpeed(): GameSpeed {
+        val raw = prefs.getString(KEY_SPEED, GameSpeed.NORMAL.name)
+        return runCatching { GameSpeed.valueOf(raw ?: "") }.getOrDefault(GameSpeed.NORMAL)
+    }
+
+    fun saveSpeed(speed: GameSpeed) {
+        prefs.edit().putString(KEY_SPEED, speed.name).apply()
     }
 
     fun loadStats(): StatsData {
@@ -102,6 +112,7 @@ class StatsRepository(context: Context) {
         private const val KEY_MUTED = "muted"
         private const val KEY_MODE = "mode"
         private const val KEY_DIFFICULTY = "difficulty"
+        private const val KEY_SPEED = "game_speed"
         private const val KEY_STATS_JSON = "stats_json"
     }
 }
