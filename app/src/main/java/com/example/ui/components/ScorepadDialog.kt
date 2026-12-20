@@ -65,9 +65,10 @@ fun ScorepadDialog(
     ) {
         Surface(
             modifier = Modifier
-                .fillMaxWidth(0.85f)
-                .widthIn(max = 420.dp)
-                .fillMaxHeight(0.86f)
+                .padding(horizontal = 16.dp)
+                .widthIn(max = 380.dp)
+                .fillMaxWidth()
+                .fillMaxHeight(0.85f)
                 .testTag("scorepad_dialog"),
             shape = RoundedCornerShape(12.dp),
             color = LedgerPaper,

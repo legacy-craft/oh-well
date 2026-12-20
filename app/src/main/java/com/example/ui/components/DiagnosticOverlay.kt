@@ -71,9 +71,10 @@ fun DiagnosticDialog(
     ) {
         Surface(
             modifier = Modifier
-                .fillMaxWidth(0.90f)
-                .widthIn(max = 560.dp)
-                .fillMaxHeight(0.86f)
+                .padding(horizontal = 16.dp)
+                .widthIn(max = 520.dp)
+                .fillMaxWidth()
+                .fillMaxHeight(0.85f)
                 .testTag("diagnostic_dialog"),
             color = ClubSurfaceDark,
             shape = RoundedCornerShape(14.dp),

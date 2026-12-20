@@ -74,9 +74,10 @@ fun StatsDialog(
     ) {
         Surface(
             modifier = Modifier
-                .fillMaxWidth(0.92f)
-                .widthIn(max = 640.dp)
-                .fillMaxHeight(0.88f)
+                .padding(horizontal = 16.dp)
+                .widthIn(max = 560.dp)
+                .fillMaxWidth()
+                .fillMaxHeight(0.85f)
                 .testTag("stats_dialog"),
             shape = RoundedCornerShape(16.dp),
             color = ClubSurfaceDark,

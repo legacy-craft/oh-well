@@ -91,9 +91,9 @@ fun CompactBidSelector(
                 )
                 Text(
                     text = if (forbiddenBid != null) {
-                        "Sum: $currentBidsSum · Hook: $forbiddenBid blocked"
+                        "Bids: $currentBidsSum · Hook: $forbiddenBid blocked"
                     } else {
-                        "Sum: $currentBidsSum / $maxBid"
+                        "Bids: $currentBidsSum / $maxBid"
                     },
                     fontFamily = InterFontFamily,
                     fontSize = 10.sp,
@@ -165,8 +165,8 @@ fun HandSummaryBanner(
 ) {
     Surface(
         modifier = modifier
-            .fillMaxWidth(0.90f)
-            .widthIn(max = 470.dp)
+            .widthIn(max = 400.dp)
+            .fillMaxWidth()
             .heightIn(max = 310.dp)
             .testTag("hand_summary_panel"),
         color = ClubSurfaceDark.copy(alpha = 0.97f),
@@ -291,8 +291,8 @@ fun GameOverOverlay(
 
     Surface(
         modifier = modifier
-            .fillMaxWidth(0.90f)
-            .widthIn(max = 460.dp)
+            .widthIn(max = 360.dp)
+            .fillMaxWidth()
             .heightIn(max = 320.dp)
             .testTag("game_over_panel"),
         color = ClubSurfaceDark.copy(alpha = 0.97f),

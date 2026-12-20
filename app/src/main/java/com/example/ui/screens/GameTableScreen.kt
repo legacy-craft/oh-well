@@ -1,11 +1,8 @@
 package com.example.ui.screens
 
 import androidx.activity.compose.BackHandler
-import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.spring
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
@@ -296,11 +293,8 @@ fun GameTableScreen(
                     ) {
                         // Subtle status pill (keeps center airy & readable)
                         if (state.phase != GamePhase.HAND_SUMMARY && state.phase != GamePhase.GAME_OVER) {
-                            AnimatedVisibility(
-                                visible = state.phase == GamePhase.BIDDING && state.currentTurn == Seat.SOUTH,
-                                enter = fadeIn(),
-                                exit = fadeOut()
-                            ) {
+                            val isSouthBidding = state.phase == GamePhase.BIDDING && state.currentTurn == Seat.SOUTH
+                            if (isSouthBidding) {
                                 CompactBidSelector(
                                     maxBid = state.cardsInHand,
                                     forbiddenBid = state.forbiddenBidForCurrentSeat,
@@ -308,9 +302,7 @@ fun GameTableScreen(
                                     onSelectBid = onSelectBid,
                                     modifier = Modifier.padding(bottom = 4.dp)
                                 )
-                            }
-
-                            if (!(state.phase == GamePhase.BIDDING && state.currentTurn == Seat.SOUTH)) {
+                            } else {
                                 Surface(
                                     color = ClubSurfaceDark.copy(alpha = 0.72f),
                                     shape = RoundedCornerShape(12.dp),

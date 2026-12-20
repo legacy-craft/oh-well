@@ -192,8 +192,8 @@ fun MenuScreen(
                 if (useSideBySide) {
                     Row(
                         modifier = Modifier
-                            .fillMaxWidth()
-                            .widthIn(max = 780.dp),
+                            .widthIn(max = 780.dp)
+                            .fillMaxWidth(),
                         horizontalArrangement = Arrangement.spacedBy(12.dp)
                     ) {
                         GameMode.entries.forEach { mode ->
@@ -209,8 +209,8 @@ fun MenuScreen(
                 } else {
                     Column(
                         modifier = Modifier
-                            .fillMaxWidth()
-                            .widthIn(max = 420.dp),
+                            .widthIn(max = 420.dp)
+                            .fillMaxWidth(),
                         verticalArrangement = Arrangement.spacedBy(10.dp)
                     ) {
                         GameMode.entries.forEach { mode ->
