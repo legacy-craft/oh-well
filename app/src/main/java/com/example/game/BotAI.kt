@@ -99,17 +99,17 @@ object BotAI {
         for (card in hand) {
             if (card.suit == trump) {
                 score += when {
-                    card.rank.value >= 13 -> 0.9
-                    card.rank.value >= 11 -> 0.65
-                    card.rank.value >= 8 -> 0.45
-                    else -> 0.25
+                    card.rank.value >= 13 -> 0.85
+                    card.rank.value >= 11 -> 0.55
+                    card.rank.value >= 8 -> 0.35
+                    else -> 0.2
                 }
             } else if (card.rank == Rank.ACE) {
-                score += 0.8
+                score += 0.7
             } else if (card.rank == Rank.KING) {
-                score += if (simple) 0.5 else 0.55
+                score += if (simple) 0.45 else 0.5
             } else if (card.rank == Rank.QUEEN && !simple) {
-                score += 0.25
+                score += 0.2
             }
         }
         return score.coerceIn(0.0, hand.size.toDouble())
@@ -118,9 +118,10 @@ object BotAI {
     private fun chooseCardEasy(state: GameUiState, seat: Seat, legal: List<Card>): Card {
         val bid = state.bids[seat] ?: 0
         val won = state.tricksWon[seat] ?: 0
-        val needMore = won < bid
+        val needed = bid - won
         val sortedByPower = legal.sortedBy { cardStrength(it, state.trumpSuit, state.currentTrick.firstOrNull()?.card?.suit) }
-        return if (needMore) sortedByPower.last() else sortedByPower.first()
+        // Beginner play: tries to play high when needing tricks, low otherwise (misses duck/bust nuances)
+        return if (needed > 0) sortedByPower.last() else sortedByPower.first()
     }
 
     // ---- MEDIUM ----
@@ -135,27 +136,31 @@ object BotAI {
                 for (c in cards) {
                     expected += when {
                         c.rank == Rank.ACE -> 0.96
-                        c.rank == Rank.KING -> if (trumpCount >= 2) 0.84 else 0.7
-                        c.rank == Rank.QUEEN -> if (trumpCount >= 3) 0.68 else 0.48
-                        c.rank == Rank.JACK -> if (trumpCount >= 3) 0.5 else 0.3
-                        c.rank.value >= 9 -> if (trumpCount >= 4) 0.45 else 0.22
-                        else -> if (trumpCount >= 4) 0.3 else 0.14
+                        c.rank == Rank.KING -> if (trumpCount >= 2) 0.86 else 0.70
+                        c.rank == Rank.QUEEN -> if (trumpCount >= 3) 0.74 else 0.50
+                        c.rank == Rank.JACK -> if (trumpCount >= 3) 0.58 else 0.34
+                        c.rank.value >= 9 -> if (trumpCount >= 3) 0.44 else 0.24
+                        else -> if (trumpCount >= 4) 0.36 else 0.18
                     }
+                }
+                if (cardsInHand >= 10 && trumpCount >= 5) {
+                    expected += (trumpCount - 4) * 0.35
                 }
             } else {
                 val len = cards.size
                 for (c in cards) {
                     expected += when {
-                        c.rank == Rank.ACE -> if (len <= 3) 0.85 else 0.72
-                        c.rank == Rank.KING -> if (len in 2..4) 0.58 else if (len == 1) 0.22 else 0.4
-                        c.rank == Rank.QUEEN -> if (len in 3..5) 0.32 else 0.15
+                        c.rank == Rank.ACE -> if (len <= 2) 0.88 else if (len <= 4) 0.78 else 0.62
+                        c.rank == Rank.KING -> if (len in 2..4) 0.62 else if (len == 1) 0.26 else 0.45
+                        c.rank == Rank.QUEEN -> if (len in 3..5) 0.38 else 0.20
+                        c.rank == Rank.JACK -> if (len >= 4) 0.18 else 0.06
                         else -> 0.0
                     }
                 }
-                // Short suit ruffing potential
-                if (len == 0 && trumpCount > 0 && cardsInHand >= 5) {
-                    expected += 0.35
-                } else if (len == 1 && trumpCount >= 2 && cardsInHand >= 7) {
+                // Short suit ruffing potential when holding trumps
+                if (len == 0 && trumpCount >= 1 && cardsInHand >= 5) {
+                    expected += 0.38
+                } else if (len == 1 && trumpCount >= 2 && cardsInHand >= 6) {
                     expected += 0.22
                 }
             }
@@ -172,6 +177,8 @@ object BotAI {
         val bid = state.bids[seat] ?: 0
         val won = state.tricksWon[seat] ?: 0
         val needed = bid - won
+        val alreadyBusted = needed < 0
+        val wantToWin = needed > 0 || alreadyBusted
         val trump = state.trumpSuit
         val trick = state.currentTrick
         val ledSuit = trick.firstOrNull()?.card?.suit
@@ -184,29 +191,29 @@ object BotAI {
 
         if (trick.isEmpty()) {
             // Leading a trick
-            return if (needed <= 0) {
-                // Shed lowest non-trump; if forced to lead trump, lead lowest trump
+            return if (!wantToWin) {
+                // Exact bid hit (needed == 0): shed lowest safe non-trump to stay under
                 val nonTrumps = legal.filter { it.suit != trump }
                 (nonTrumps.ifEmpty { legal }).minBy { it.rank.value }
+            } else if (remainingOppTrumps == 0) {
+                // Cash highest guaranteed winner when no opposing trumps remain
+                legal.maxBy { cardStrength(it, trump, it.suit) }
             } else {
-                // If opponents have no trumps left, cash top non-trump or trump winners
-                if (remainingOppTrumps == 0) {
+                // Cash Ace of non-trump first; otherwise lead from longest side suit or low trump
+                val nonTrumpAces = legal.filter { it.suit != trump && it.rank == Rank.ACE }
+                if (nonTrumpAces.isNotEmpty()) {
+                    nonTrumpAces.first()
+                } else if (needed >= hand.size - 1) {
                     legal.maxBy { cardStrength(it, trump, it.suit) }
                 } else {
-                    // Cash Ace of non-trump or high trump carefully
-                    val nonTrumpAces = legal.filter { it.suit != trump && it.rank == Rank.ACE }
-                    if (nonTrumpAces.isNotEmpty()) {
-                        nonTrumpAces.first()
-                    } else if (needed >= hand.size - 1) {
-                        legal.maxBy { cardStrength(it, trump, it.suit) }
+                    val trumps = legal.filter { it.suit == trump }
+                    val nonTrumps = legal.filter { it.suit != trump }
+                    if (trumps.isNotEmpty() && myTrumps >= 2 && needed > 1) {
+                        trumps.maxBy { it.rank.value }
+                    } else if (nonTrumps.isNotEmpty()) {
+                        nonTrumps.minBy { it.rank.value }
                     } else {
-                        // Lead safe mid-high card in longest suit or low trump
-                        val trumps = legal.filter { it.suit == trump }
-                        if (trumps.isNotEmpty() && myTrumps >= 2) {
-                            trumps.maxBy { it.rank.value }
-                        } else {
-                            legal.minBy { it.rank.value }
-                        }
+                        legal.minBy { it.rank.value }
                     }
                 }
             }
@@ -218,33 +225,36 @@ object BotAI {
         val losingMoves = legal.filterNot { GameRules.beats(it, currentWinner.card, ledSuit!!, trump) }
         val lastToPlay = trick.size == 3
 
-        return if (needed <= 0) {
-            // Avoid winning! Duck as high as safely possible to shed dangerous high cards
+        return if (!wantToWin) {
+            // Exact bid already achieved (needed == 0): duck as high as safely possible
             if (losingMoves.isNotEmpty()) {
                 val nonTrumpLosses = losingMoves.filter { it.suit != trump }
                 val pool = nonTrumpLosses.ifEmpty { losingMoves }
                 pool.maxBy { it.rank.value }
             } else {
-                // Forced to win — burn lowest winning card if last, or highest to clear threat later
-                if (lastToPlay) winningMoves.minBy { it.rank.value } else winningMoves.maxBy { it.rank.value }
+                // Forced to win — burn lowest winning card if last, or highest non-trump if early
+                winningMoves.minBy { cardStrength(it, trump, ledSuit) }
             }
         } else {
-            // Need tricks
+            // Need tricks (or already busted and chasing +1 pt each)
             if (winningMoves.isNotEmpty()) {
                 if (lastToPlay) {
-                    // Win as cheaply as possible!
                     winningMoves.minBy { cardStrength(it, trump, ledSuit) }
                 } else {
                     val nonTrumpWins = winningMoves.filter { it.suit != trump }
                     if (nonTrumpWins.isNotEmpty()) {
-                        nonTrumpWins.maxBy { it.rank.value }
+                        if (nonTrumpWins.any { it.rank == Rank.ACE }) {
+                            nonTrumpWins.first { it.rank == Rank.ACE }
+                        } else {
+                            nonTrumpWins.maxBy { it.rank.value }
+                        }
                     } else {
-                        // Trump in cheaply if we still have plenty of hand left
+                        // Ruff cheaply rather than slamming Ace of trumps as 2nd player
                         winningMoves.minBy { it.rank.value }
                     }
                 }
             } else {
-                // Cannot win — dump lowest worthless card (preserve trumps & high side cards)
+                // Cannot win — discard lowest worthless card (preserve trumps & high side cards)
                 val nonTrumps = legal.filter { it.suit != trump }
                 (nonTrumps.ifEmpty { legal }).minBy { it.rank.value }
             }
@@ -289,30 +299,52 @@ object BotAI {
                 exposedOwner = state.dealer,
                 rng = rng
             )
+            // Use actual bids already placed by earlier seats; estimate realistic bids for the rest
+            val simTargetBids = Seat.entries.associateWith { s ->
+                when {
+                    s == seat -> state.cardsInHand // evaluate our own hand without artificially capping
+                    state.bids.containsKey(s) -> state.bids[s]!!
+                    else -> Math.round(estimateTricksMedium(dealtHands[s]!!, trump, state.cardsInHand)).toInt()
+                        .coerceIn(0, state.cardsInHand)
+                }
+            }
             val wonBySeat = simulateRemainingHand(
                 hands = dealtHands,
                 currentTrick = emptyList(),
                 nextLeader = startLeader,
                 trump = trump,
-                targetBids = null
+                targetBids = simTargetBids
             )
             val myWon = wonBySeat[seat] ?: 0
             trickCounts[myWon.coerceIn(0, state.cardsInHand)]++
             totalTricksSum += myWon
         }
 
+        // Mild histogram smoothing across adjacent counts reduces finite-sample MC noise on larger hands
+        val smoothedProbs = DoubleArray(state.cardsInHand + 1)
+        val totalIter = iterations.toDouble()
+        for (t in 0..state.cardsInHand) {
+            val raw = trickCounts[t].toDouble() / totalIter
+            if (state.cardsInHand >= 4) {
+                val left = if (t > 0) trickCounts[t - 1].toDouble() / totalIter else 0.0
+                val right = if (t < state.cardsInHand) trickCounts[t + 1].toDouble() / totalIter else 0.0
+                smoothedProbs[t] = 0.72 * raw + 0.14 * left + 0.14 * right
+            } else {
+                smoothedProbs[t] = raw
+            }
+        }
+
         val evMap = LinkedHashMap<Int, Double>()
         for (bid in allowedBids) {
             var ev = 0.0
             for (t in 0..state.cardsInHand) {
-                val prob = trickCounts[t].toDouble() / iterations.toDouble()
-                ev += prob * GameRules.scoreForHand(bid, t)
+                ev += smoothedProbs[t] * GameRules.scoreForHand(bid, t)
             }
             evMap[bid] = ev
         }
         val bestBid = evMap.maxByOrNull { it.value }?.key ?: allowedBids.first()
         return MonteCarloBidEstimate(
-            expectedTricks = totalTricksSum / iterations.toDouble(),
+            expectedTricks = totalTricksSum / totalIter,
             chosenBid = bestBid,
             iterations = iterations,
             bidEvMap = evMap
@@ -399,9 +431,17 @@ object BotAI {
             )
         }
 
-        estimates.sortByDescending { it.expectedScore }
+        val myNeeded = myBid - myAlreadyWon
+        val moveById = legalMoves.associateBy { it.id }
+        estimates.sortWith(
+            compareByDescending<MonteCarloPlayEstimate> { it.expectedScore }
+                .thenByDescending { est ->
+                    val c = moveById[est.cardId]
+                    if (c == null) 0 else if (myNeeded == 0) c.rank.value else -c.rank.value
+                }
+        )
         val chosenId = estimates.first().cardId
-        val chosenCard = legalMoves.firstOrNull { it.id == chosenId } ?: legalMoves.first()
+        val chosenCard = moveById[chosenId] ?: legalMoves.first()
         return chosenCard to estimates
     }
 
@@ -431,23 +471,25 @@ object BotAI {
         deck.shuffle(rng)
 
         val others = Seat.entries.filter { it != mySeat }
-        // First pass: respect observed void suits
+        // First pass: assign randomly among valid non-void seats to avoid seat-order bias
         val leftovers = mutableListOf<Card>()
         for (card in deck) {
             val validSeats = others.filter { s ->
                 (remainingNeeded[s] ?: 0) > 0 && card.suit !in (voidSuits[s] ?: emptySet())
             }
             if (validSeats.isNotEmpty()) {
-                val target = validSeats.first()
+                val target = validSeats[rng.nextInt(validSeats.size)]
                 result[target]!!.add(card)
                 remainingNeeded[target] = remainingNeeded[target]!! - 1
             } else {
                 leftovers.add(card)
             }
         }
-        // Fallback fill for any constrained leftovers
+        // Fallback fill randomly among open seats for any constrained leftovers
         for (card in leftovers) {
-            val openSeat = others.firstOrNull { (remainingNeeded[it] ?: 0) > 0 } ?: break
+            val openSeats = others.filter { (remainingNeeded[it] ?: 0) > 0 }
+            if (openSeats.isEmpty()) break
+            val openSeat = openSeats[rng.nextInt(openSeats.size)]
             result[openSeat]!!.add(card)
             remainingNeeded[openSeat] = remainingNeeded[openSeat]!! - 1
         }
@@ -524,14 +566,22 @@ object BotAI {
     ): Card {
         val legal = GameRules.legalMoves(hand, trick)
         if (legal.size == 1) return legal.first()
-        val wantToWin = (needed ?: 1) > 0
+        // If needed > 0 we need tricks; if needed < 0 we already busted so extra tricks still earn +1 pt!
+        val wantToWin = needed == null || needed != 0
 
         if (trick.isEmpty()) {
-            return if (wantToWin) {
+            if (!wantToWin) {
+                val nonTrump = legal.filter { it.suit != trump }
+                return (nonTrump.ifEmpty { legal }).minBy { it.rank.value }
+            }
+            // Prefer cashing side Aces first instead of blindly burning top trumps immediately
+            val sideAces = legal.filter { it.suit != trump && it.rank == Rank.ACE }
+            if (sideAces.isNotEmpty()) return sideAces.first()
+            return if (needed != null && needed >= hand.size - 1) {
                 legal.maxBy { cardStrength(it, trump, it.suit) }
             } else {
                 val nonTrump = legal.filter { it.suit != trump }
-                (nonTrump.ifEmpty { legal }).minBy { it.rank.value }
+                (nonTrump.ifEmpty { legal }).maxBy { it.rank.value }
             }
         }
 
@@ -542,8 +592,13 @@ object BotAI {
 
         return if (wantToWin) {
             if (winning.isNotEmpty()) {
-                if (trick.size == 3) winning.minBy { cardStrength(it, trump, ledSuit) }
-                else winning.maxBy { cardStrength(it, trump, ledSuit) }
+                if (trick.size == 3) {
+                    winning.minBy { cardStrength(it, trump, ledSuit) }
+                } else {
+                    val nonTrumpWins = winning.filter { it.suit != trump }
+                    if (nonTrumpWins.isNotEmpty()) nonTrumpWins.maxBy { it.rank.value }
+                    else winning.minBy { it.rank.value }
+                }
             } else {
                 val nonTrump = legal.filter { it.suit != trump }
                 (nonTrump.ifEmpty { legal }).minBy { it.rank.value }

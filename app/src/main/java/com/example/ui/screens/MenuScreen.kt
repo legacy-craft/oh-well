@@ -28,9 +28,6 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.VolumeOff
-import androidx.compose.material.icons.automirrored.filled.VolumeUp
-import androidx.compose.material.icons.filled.BarChart
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -84,6 +81,7 @@ fun MenuScreen(
     onStartMatch: () -> Unit,
     onOpenStats: () -> Unit,
     onToggleMute: () -> Unit,
+    onExitApp: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     Box(modifier = modifier.fillMaxSize()) {
@@ -113,18 +111,39 @@ fun MenuScreen(
             val isCompactHeight = maxHeight < 460.dp
             val useSideBySide = maxWidth >= 560.dp
 
-            // Top-right mute button (always accessible, never crowds center)
-            IconButton(
-                onClick = onToggleMute,
-                modifier = Modifier
-                    .align(Alignment.TopEnd)
-                    .testTag("menu_mute_button")
+            // Top-right mute & exit toolbar (mouse/TV friendly)
+            Surface(
+                color = ClubSurfaceDark.copy(alpha = 0.85f),
+                shape = RoundedCornerShape(10.dp),
+                border = BorderStroke(1.dp, BrassBorderSubtle),
+                modifier = Modifier.align(Alignment.TopEnd)
             ) {
-                Icon(
-                    imageVector = if (state.isMuted) Icons.AutoMirrored.Filled.VolumeOff else Icons.AutoMirrored.Filled.VolumeUp,
-                    contentDescription = if (state.isMuted) "Unmute audio" else "Mute audio",
-                    tint = if (state.isMuted) IvoryTextMuted else AntiqueBrassBright
-                )
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    IconButton(
+                        onClick = onToggleMute,
+                        modifier = Modifier.testTag("menu_mute_button")
+                    ) {
+                        Icon(
+                            painter = painterResource(
+                                id = if (state.isMuted) R.drawable.ic_volume_off else R.drawable.ic_volume_up
+                            ),
+                            contentDescription = if (state.isMuted) "Unmute audio" else "Mute audio",
+                            tint = if (state.isMuted) IvoryTextMuted else AntiqueBrassBright,
+                            modifier = Modifier.size(21.dp)
+                        )
+                    }
+                    IconButton(
+                        onClick = onExitApp,
+                        modifier = Modifier.testTag("menu_exit_button")
+                    ) {
+                        Icon(
+                            painter = painterResource(id = R.drawable.ic_exit_app),
+                            contentDescription = "Exit Oh! Well",
+                            tint = IvoryTextMuted,
+                            modifier = Modifier.size(21.dp)
+                        )
+                    }
+                }
             }
 
             Column(
@@ -140,12 +159,13 @@ fun MenuScreen(
                     horizontalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
                     Image(
-                        painter = painterResource(id = R.drawable.ic_oh_well_crest),
+                        painter = painterResource(id = R.drawable.ic_oh_well_crest_vector),
                         contentDescription = "Oh! Well Club Crest",
-                        contentScale = ContentScale.Crop,
+                        contentScale = ContentScale.Fit,
                         modifier = Modifier
-                            .size(if (isCompactHeight) 48.dp else 58.dp)
+                            .size(if (isCompactHeight) 52.dp else 62.dp)
                             .clip(CircleShape)
+                            .background(ClubBaizeDeep)
                     )
                     Column {
                         Text(
@@ -331,7 +351,7 @@ fun MenuScreen(
                             .testTag("open_stats_button")
                     ) {
                         Icon(
-                            imageVector = Icons.Default.BarChart,
+                            painter = painterResource(id = R.drawable.ic_bar_chart),
                             contentDescription = null,
                             tint = AntiqueBrass,
                             modifier = Modifier.size(18.dp)

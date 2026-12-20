@@ -65,8 +65,8 @@ fun ScorepadDialog(
     ) {
         Surface(
             modifier = Modifier
-                .fillMaxWidth(0.90f)
-                .widthIn(max = 580.dp)
+                .fillMaxWidth(0.85f)
+                .widthIn(max = 420.dp)
                 .fillMaxHeight(0.86f)
                 .testTag("scorepad_dialog"),
             shape = RoundedCornerShape(12.dp),
@@ -79,26 +79,28 @@ fun ScorepadDialog(
                     modifier = Modifier
                         .fillMaxWidth()
                         .background(LedgerHeaderBg)
-                        .padding(start = 14.dp, end = 2.dp, top = 2.dp, bottom = 2.dp),
+                        .padding(start = 12.dp, end = 0.dp, top = 2.dp, bottom = 2.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.SpaceBetween
                 ) {
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
                     ) {
                         Text(
                             text = "Scribe's Notebook",
                             fontFamily = PlayfairDisplayFontFamily,
                             fontWeight = FontWeight.Bold,
-                            fontSize = 16.sp,
-                            color = LedgerInk
+                            fontSize = 15.sp,
+                            color = LedgerInk,
+                            maxLines = 1
                         )
                         Text(
-                            text = "Won/Bid · Total",
+                            text = "Won/Bid · Tot",
                             fontFamily = InterFontFamily,
-                            fontSize = 10.sp,
-                            color = LedgerInk.copy(alpha = 0.7f)
+                            fontSize = 9.sp,
+                            color = LedgerInk.copy(alpha = 0.7f),
+                            maxLines = 1
                         )
                     }
                     IconButton(

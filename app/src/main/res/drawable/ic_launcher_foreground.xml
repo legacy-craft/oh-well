@@ -1,8 +1,50 @@
 <?xml version="1.0" encoding="utf-8"?>
-<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
-    <item
-        android:width="66dp"
-        android:height="66dp"
-        android:drawable="@drawable/ic_oh_well_crest"
-        android:gravity="center" />
-</layer-list>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+
+    <!-- Outer rotated antique brass octagon -->
+    <path
+        android:fillColor="#00000000"
+        android:pathData="M86.5,54 L77.0,31.0 L54,21.5 L31.0,31.0 L21.5,54 L31.0,77.0 L54,86.5 L77.0,77.0 Z"
+        android:strokeWidth="2.1"
+        android:strokeColor="#C9A45C"
+        android:strokeLineJoin="miter" />
+
+    <!-- Primary crisp antique brass octagon -->
+    <path
+        android:fillColor="#00000000"
+        android:pathData="M84.0,41.6 L66.4,24.0 L41.6,24.0 L24.0,41.6 L24.0,66.4 L41.6,84.0 L66.4,84.0 L84.0,66.4 Z"
+        android:strokeWidth="2.4"
+        android:strokeColor="#DFC07D"
+        android:strokeLineJoin="miter" />
+
+    <!-- Tilted cream ivory club playing card with bold spade & gold diamond -->
+    <group
+        android:pivotX="54"
+        android:pivotY="54"
+        android:rotation="-14">
+
+        <!-- Subtle drop shadow behind card -->
+        <path
+            android:fillColor="#44000000"
+            android:pathData="M41.5,31.0 L67.5,31.0 Q71.5,31.0 71.5,35.0 L71.5,76.0 Q71.5,80.0 67.5,80.0 L41.5,80.0 Q37.5,80.0 37.5,76.0 L37.5,35.0 Q37.5,31.0 41.5,31.0 Z" />
+
+        <!-- Cream ivory card stock -->
+        <path
+            android:fillColor="#F6F0E1"
+            android:pathData="M40.0,29.0 L68.0,29.0 Q72.0,29.0 72.0,33.0 L72.0,75.0 Q72.0,79.0 68.0,79.0 L40.0,79.0 Q36.0,79.0 36.0,75.0 L36.0,33.0 Q36.0,29.0 40.0,29.0 Z" />
+
+        <!-- Bold crisp spade silhouette -->
+        <path
+            android:fillColor="#1F1D1A"
+            android:pathData="M54,40.0 C49.5,45.8 43.2,49.4 43.2,54.6 C43.2,58.4 46.1,60.7 49.3,60.7 C51.2,60.7 52.5,59.5 53.2,58.1 L51.2,64.8 L56.8,64.8 L54.8,58.1 C55.5,59.5 56.8,60.7 58.7,60.7 C61.9,60.7 64.8,58.4 64.8,54.6 C64.8,49.4 58.5,45.8 54,40.0 Z" />
+
+        <!-- Antique gold corner diamond accent -->
+        <path
+            android:fillColor="#C9A45C"
+            android:pathData="M64.8,66.2 L68.3,71.2 L64.8,76.2 L61.3,71.2 Z" />
+    </group>
+</vector>

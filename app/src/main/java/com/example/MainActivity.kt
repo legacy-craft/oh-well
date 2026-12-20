@@ -11,6 +11,7 @@ import androidx.compose.ui.Modifier
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.example.game.GamePhase
+import com.example.ui.components.DiagnosticDialog
 import com.example.ui.components.ScorepadDialog
 import com.example.ui.components.StatsDialog
 import com.example.ui.screens.GameTableScreen
@@ -40,7 +41,8 @@ class MainActivity : ComponentActivity() {
                             onSelectSpeed = viewModel::selectSpeed,
                             onStartMatch = viewModel::startNewMatch,
                             onOpenStats = { viewModel.setStatsVisible(true) },
-                            onToggleMute = viewModel::toggleMute
+                            onToggleMute = viewModel::toggleMute,
+                            onExitApp = { finishAffinity() }
                         )
                     } else {
                         GameTableScreen(
@@ -76,6 +78,18 @@ class MainActivity : ComponentActivity() {
                         stats = state.stats,
                         onResetConfirmed = viewModel::resetStatistics,
                         onDismiss = { viewModel.setStatsVisible(false) }
+                    )
+                }
+
+                if (state.showDiagnosticDialog) {
+                    DiagnosticDialog(
+                        fingerprint = state.deckAuditFingerprint,
+                        hands = state.hands,
+                        botDiagnostics = state.botDiagnostics,
+                        cutSummary = state.lastCutSummary,
+                        seatDifficulties = state.seatDifficulties,
+                        onTurnOffAudit = viewModel::turnOffAuditMode,
+                        onDismiss = { viewModel.setDiagnosticDialogVisible(false) }
                     )
                 }
             }

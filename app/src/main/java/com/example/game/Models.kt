@@ -219,6 +219,7 @@ data class GameUiState(
     val showScorepad: Boolean = false,
     val showStats: Boolean = false,
     val diagnosticMode: Boolean = false,
+    val showDiagnosticDialog: Boolean = false,
     val deckAuditFingerprint: String = "",
     val botDiagnostics: Map<Seat, BotDiagnosticInfo> = emptyMap(),
     val stats: StatsData = StatsData(),

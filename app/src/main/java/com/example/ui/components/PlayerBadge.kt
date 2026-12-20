@@ -17,6 +17,12 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import kotlinx.coroutines.delay
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -52,9 +58,20 @@ fun PlayerBadge(
     modifier: Modifier = Modifier,
     compact: Boolean = false
 ) {
+    var showOhWellPill by remember { mutableStateOf(false) }
+    LaunchedEffect(showOhWellFlash) {
+        if (showOhWellFlash) {
+            showOhWellPill = true
+            delay(3000L)
+            showOhWellPill = false
+        } else {
+            showOhWellPill = false
+        }
+    }
+
     val borderColor = when {
-        isCurrentTurn -> AntiqueBrassBright
         showOhWellFlash -> BustedRed
+        isCurrentTurn -> AntiqueBrassBright
         else -> BrassBorderSubtle
     }
     val statusColor = when {
@@ -72,7 +89,7 @@ fun PlayerBadge(
         Surface(
             color = ClubSurfaceDark.copy(alpha = 0.90f),
             shape = RoundedCornerShape(10.dp),
-            border = BorderStroke(if (isCurrentTurn) 1.8.dp else 1.dp, borderColor)
+            border = BorderStroke(if (isCurrentTurn || showOhWellFlash) 1.6.dp else 1.dp, borderColor)
         ) {
             Row(
                 modifier = Modifier.padding(
@@ -154,9 +171,9 @@ fun PlayerBadge(
             }
         }
 
-        // Discreet "Oh! Well…" pill in Classic 1930 mode on missed bid
+        // Temporary "Oh! Well…" pill in Classic 1930 mode (fades out while keeping the red border)
         AnimatedVisibility(
-            visible = showOhWellFlash,
+            visible = showOhWellPill,
             enter = fadeIn() + scaleIn(),
             exit = fadeOut()
         ) {

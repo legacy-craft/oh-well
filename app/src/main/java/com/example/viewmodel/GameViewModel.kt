@@ -122,6 +122,7 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
                 showScorepad = false,
                 showExitConfirm = false,
                 diagnosticMode = false,
+                showDiagnosticDialog = false,
                 ohWellFlashes = emptySet(),
                 sadTromboneSeats = emptySet()
             )
@@ -129,11 +130,15 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     /**
-     * Easter Egg: 5 rapid taps on the trump indicator toggles the diagnostic overlay
-     * displaying bots' hands, CSPRNG deck fingerprint, and Monte Carlo estimates.
+     * Easter Egg: 5 rapid taps on the trump indicator enables Audit Mode and opens the
+     * opaque diagnostic dialog. While active, a single tap re-opens the dialog cleanly.
      */
     fun onTrumpIndicatorTapped() {
         audio.unlock()
+        if (_uiState.value.diagnosticMode) {
+            _uiState.update { it.copy(showDiagnosticDialog = true) }
+            return
+        }
         val now = System.currentTimeMillis()
         trumpTapTimestamps.addLast(now)
         while (trumpTapTimestamps.isNotEmpty() && now - trumpTapTimestamps.first() > 2200L) {
@@ -142,12 +147,26 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
         if (trumpTapTimestamps.size >= 5) {
             trumpTapTimestamps.clear()
             _uiState.update { state ->
-                val enabled = !state.diagnosticMode
                 state.copy(
-                    diagnosticMode = enabled,
-                    statusMessage = if (enabled) "Audit mode ON · CSPRNG verified" else "Audit mode OFF"
+                    diagnosticMode = true,
+                    showDiagnosticDialog = true,
+                    statusMessage = "Audit mode ON · CSPRNG verified"
                 )
             }
+        }
+    }
+
+    fun setDiagnosticDialogVisible(visible: Boolean) {
+        _uiState.update { it.copy(showDiagnosticDialog = visible) }
+    }
+
+    fun turnOffAuditMode() {
+        _uiState.update {
+            it.copy(
+                diagnosticMode = false,
+                showDiagnosticDialog = false,
+                statusMessage = "Audit mode OFF"
+            )
         }
     }
 

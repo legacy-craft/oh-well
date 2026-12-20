@@ -28,20 +28,22 @@ A 100% offline Android card game inspired by the 1930s English trick-taking game
 - **100% Offline, Zero Permissions**: Play against 3 offline bots (`West`, `North`, `East`). You sit `South`.
 - **Landscape-First Responsive Layout**: Locked to `sensorLandscape` in `AndroidManifest.xml` with `configChanges` support and flexible Compose layouts for tablets and foldables.
 - **Cryptographic Randomness (Anti-Rigging)**: Unbiased Fisher-Yates shuffle powered exclusively by `java.security.SecureRandom`.
-- **Traditional Deck-Cutting Ritual**: The player to the dealer's right cuts the deck before each hand — interactive slider & tap-to-cut when it is South's turn, brisk split-and-swap animation when a bot cuts.
+- **Traditional Deck-Cutting & Dealing Ritual**: The player to the dealer's right cuts the deck before each hand — interactive slider & tap-to-cut when it is South's turn, brisk split-and-swap animation when a bot cuts — followed by animated clockwise dealing (tap to skip).
+- **Table Pace Control**: Choose between *Relaxed*, *Club* (default), and *Brisk* pacing, persisted offline between sessions.
+- **TV/Mouse-Friendly Controls**: Includes a dedicated **Exit** button on the main menu and a confirmation prompt before leaving an active match.
 - **Bot Difficulty Levels**:
   - *Easy*: Basic high-card and trump heuristic.
-  - *Medium*: Tracks played trumps, observes voids, and ducks low discards safely.
-  - *Hard*: Monte Carlo determinization (**240 iterations** per decision) respecting observed voids and exposed trump cards.
+  - *Medium*: Tracks played trumps, observes voids, chases extra points once busted, and ducks safely on exact bids.
+  - *Hard*: Monte Carlo determinization (**240 iterations** per decision) with randomized void-aware sampling and realistic opponent bidding rollouts.
   - *Mixed*: One *Easy*, one *Medium*, and one *Hard* bot randomly reassigned across `West`, `North`, and `East` at the start of every match.
 - **Procedural Synthesized Audio** (`AudioTrack` PCM, zero external audio files):
-  - Muted baize felt card thump (pitch-varied per card, fuller body for trumps).
+  - Soft low-pass-filtered baize felt card thump (pitch-varied per card, fuller body for trumps).
   - Soft synthesized trick-sweep rustle.
-  - Sober low club chord for missed bids in *Oh! Well (1930)* paired with a discreet *"Oh! Well…"* badge.
+  - Sober low club chord for missed bids in *Oh! Well (1930)* paired with a temporary *"Oh! Well…"* badge (fades out after 3 seconds while keeping a red border).
   - Ironic descending motif in *Modern (Up & Down)* — and a sad trombone (*"wah-wah-wah"*) when a player bids `0` and takes exactly `1` trick.
-- **Scribe's Notebook Scorepad**: Overlay ledger with columns `N`, `E`, `S`, `W`, bids/tricks/points per hand, and differences from the leader at game end in *Oh! Well (1930)*.
+- **Scribe's Notebook Scorepad**: Compact cream-linen ledger with columns `N`, `E`, `S`, `W`, `Won/Bid` totals per hand, and differences from the leader at game end in *Oh! Well (1930)*.
 - **Local Statistics**: Games played/won by mode & difficulty, high scores, bid accuracy (%), `0 → 1` sad trombone count, historical trump suit distribution, and confirmed reset.
-- **Audit Easter Egg**: Tap the **Trump Indicator** 5 times rapidly to toggle the RNG & Monte Carlo diagnostic overlay showing bot hands, the SHA-256 deck shuffle fingerprint, and live AI estimates.
+- **Audit Easter Egg**: Tap the **Trump Indicator** 5 times rapidly to enable Audit Mode and open the opaque, scrollable **RNG & Bot Audit** dialog showing bot hands, assigned difficulty levels, cut index, SHA-256 deck shuffle fingerprint, and live AI estimates (while active, tap the `AUDIT` indicator once to reopen or turn it off from the dialog).
 
 ## Building Versioned APKs with GitHub Actions
 

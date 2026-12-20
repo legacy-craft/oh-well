@@ -30,9 +30,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.MenuBook
-import androidx.compose.material.icons.automirrored.filled.VolumeOff
-import androidx.compose.material.icons.automirrored.filled.VolumeUp
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -65,7 +62,6 @@ import com.example.game.Seat
 import com.example.ui.components.CompactBidSelector
 import com.example.ui.components.DealingOverlay
 import com.example.ui.components.DeckCutOverlay
-import com.example.ui.components.DiagnosticOverlay
 import com.example.ui.components.ExitConfirmOverlay
 import com.example.ui.components.GameOverOverlay
 import com.example.ui.components.HandSummaryBanner
@@ -204,7 +200,7 @@ fun GameTableScreen(
                                     modifier = Modifier.testTag("open_scorepad_button")
                                 ) {
                                     Icon(
-                                        imageVector = Icons.AutoMirrored.Filled.MenuBook,
+                                        painter = painterResource(id = R.drawable.ic_scorepad),
                                         contentDescription = "Open scribe scorepad",
                                         tint = AntiqueBrassBright,
                                         modifier = Modifier.size(21.dp)
@@ -215,7 +211,9 @@ fun GameTableScreen(
                                     modifier = Modifier.testTag("table_mute_button")
                                 ) {
                                     Icon(
-                                        imageVector = if (state.isMuted) Icons.AutoMirrored.Filled.VolumeOff else Icons.AutoMirrored.Filled.VolumeUp,
+                                        painter = painterResource(
+                                            id = if (state.isMuted) R.drawable.ic_volume_off else R.drawable.ic_volume_up
+                                        ),
                                         contentDescription = if (state.isMuted) "Unmute audio" else "Mute audio",
                                         tint = if (state.isMuted) IvoryTextMuted else AntiqueBrassBright,
                                         modifier = Modifier.size(21.dp)
@@ -342,25 +340,6 @@ fun GameTableScreen(
                             cardW = trickCardW,
                             cardH = trickCardH,
                             compact = compactLayout
-                        )
-                    }
-
-                    // Easter Egg diagnostic overlay (5 rapid taps on trump badge)
-                    androidx.compose.animation.AnimatedVisibility(
-                        visible = state.diagnosticMode,
-                        enter = fadeIn(),
-                        exit = fadeOut(),
-                        modifier = Modifier
-                            .align(Alignment.TopStart)
-                            .padding(top = 2.dp, start = 2.dp)
-                            .zIndex(8f)
-                    ) {
-                        DiagnosticOverlay(
-                            fingerprint = state.deckAuditFingerprint,
-                            hands = state.hands,
-                            botDiagnostics = state.botDiagnostics,
-                            cutSummary = state.lastCutSummary,
-                            seatDifficulties = state.seatDifficulties
                         )
                     }
                 }
