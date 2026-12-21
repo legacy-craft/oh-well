@@ -16,8 +16,8 @@ android {
     applicationId = "com.aistudio.ohwell.kprxqv"
     minSdk = 24
     targetSdk = 37
-    val resolvedVersionCode = (project.findProperty("appVersionCode") as? String)?.toIntOrNull() ?: 1
-    val resolvedVersionName = (project.findProperty("appVersionName") as? String)?.takeIf { it.isNotBlank() } ?: "1.0"
+    val resolvedVersionCode = (project.findProperty("appVersionCode") as? String)?.toIntOrNull() ?: 2
+    val resolvedVersionName = (project.findProperty("appVersionName") as? String)?.takeIf { it.isNotBlank() } ?: "1.1"
     versionCode = resolvedVersionCode
     versionName = resolvedVersionName
 
