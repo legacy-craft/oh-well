@@ -51,6 +51,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.zIndex
 import com.example.R
 import com.example.game.BotDifficulty
 import com.example.game.Card
@@ -110,41 +111,6 @@ fun MenuScreen(
         ) {
             val isCompactHeight = maxHeight < 460.dp
             val useSideBySide = maxWidth >= 560.dp
-
-            // Top-right mute & exit toolbar (mouse/TV friendly)
-            Surface(
-                color = ClubSurfaceDark.copy(alpha = 0.85f),
-                shape = RoundedCornerShape(10.dp),
-                border = BorderStroke(1.dp, BrassBorderSubtle),
-                modifier = Modifier.align(Alignment.TopEnd)
-            ) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    IconButton(
-                        onClick = onToggleMute,
-                        modifier = Modifier.testTag("menu_mute_button")
-                    ) {
-                        Icon(
-                            painter = painterResource(
-                                id = if (state.isMuted) R.drawable.ic_volume_off else R.drawable.ic_volume_up
-                            ),
-                            contentDescription = if (state.isMuted) "Unmute audio" else "Mute audio",
-                            tint = if (state.isMuted) IvoryTextMuted else AntiqueBrassBright,
-                            modifier = Modifier.size(21.dp)
-                        )
-                    }
-                    IconButton(
-                        onClick = onExitApp,
-                        modifier = Modifier.testTag("menu_exit_button")
-                    ) {
-                        Icon(
-                            painter = painterResource(id = R.drawable.ic_exit_app),
-                            contentDescription = "Exit Oh! Well",
-                            tint = IvoryTextMuted,
-                            modifier = Modifier.size(21.dp)
-                        )
-                    }
-                }
-            }
 
             Column(
                 modifier = Modifier
@@ -393,6 +359,43 @@ fun MenuScreen(
                     color = IvoryTextMuted.copy(alpha = 0.72f),
                     textAlign = TextAlign.Center
                 )
+            }
+
+            // Top-right mute & exit toolbar rendered above scrollable Column so taps are never intercepted
+            Surface(
+                color = ClubSurfaceDark.copy(alpha = 0.85f),
+                shape = RoundedCornerShape(10.dp),
+                border = BorderStroke(1.dp, BrassBorderSubtle),
+                modifier = Modifier
+                    .align(Alignment.TopEnd)
+                    .zIndex(2f)
+            ) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    IconButton(
+                        onClick = onToggleMute,
+                        modifier = Modifier.testTag("menu_mute_button")
+                    ) {
+                        Icon(
+                            painter = painterResource(
+                                id = if (state.isMuted) R.drawable.ic_volume_off else R.drawable.ic_volume_up
+                            ),
+                            contentDescription = if (state.isMuted) "Unmute audio" else "Mute audio",
+                            tint = if (state.isMuted) IvoryTextMuted else AntiqueBrassBright,
+                            modifier = Modifier.size(21.dp)
+                        )
+                    }
+                    IconButton(
+                        onClick = onExitApp,
+                        modifier = Modifier.testTag("menu_exit_button")
+                    ) {
+                        Icon(
+                            painter = painterResource(id = R.drawable.ic_exit_app),
+                            contentDescription = "Exit Oh! Well",
+                            tint = IvoryTextMuted,
+                            modifier = Modifier.size(21.dp)
+                        )
+                    }
+                }
             }
         }
     }

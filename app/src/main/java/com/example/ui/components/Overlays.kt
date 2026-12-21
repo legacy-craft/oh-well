@@ -327,20 +327,21 @@ fun GameOverOverlay(
             ) {
                 sorted.forEachIndexed { idx, seat ->
                     val score = totalScores[seat] ?: 0
+                    val rank = 1 + sorted.indexOfFirst { (totalScores[it] ?: 0) == score }
                     val diff = score - leaderScore
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
                             .clip(RoundedCornerShape(6.dp))
-                            .background(if (idx == 0) ClubSurfaceElevated else Color.Transparent)
+                            .background(if (score == leaderScore) ClubSurfaceElevated else Color.Transparent)
                             .padding(horizontal = 10.dp, vertical = 4.dp),
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Text(
-                            text = "${idx + 1}. ${seat.fullName}",
+                            text = "$rank. ${seat.fullName}",
                             fontFamily = PlayfairDisplayFontFamily,
-                            fontWeight = if (idx == 0) FontWeight.Bold else FontWeight.Normal,
+                            fontWeight = if (score == leaderScore) FontWeight.Bold else FontWeight.Normal,
                             fontSize = 13.sp,
                             color = if (seat == Seat.SOUTH) AntiqueBrassBright else IvoryText
                         )

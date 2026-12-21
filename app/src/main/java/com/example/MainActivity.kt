@@ -42,7 +42,7 @@ class MainActivity : ComponentActivity() {
                             onStartMatch = viewModel::startNewMatch,
                             onOpenStats = { viewModel.setStatsVisible(true) },
                             onToggleMute = viewModel::toggleMute,
-                            onExitApp = { finishAffinity() }
+                            onExitApp = { finishAndRemoveTask() }
                         )
                     } else {
                         GameTableScreen(
