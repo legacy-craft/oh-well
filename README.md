@@ -6,6 +6,12 @@
 
 A 100% offline Android card game inspired by the 1930s English trick-taking game described by B. C. Westall (ancestor of modern *Oh Hell*), built with **Kotlin**, **Jetpack Compose**, and **Material 3**.
 
+## Screenshots
+
+| Main Menu | Game Table *(Oh! Well 1930)* |
+| :---: | :---: |
+| ![Main Menu](docs/screenshots/menu.png) | ![Game Table](docs/screenshots/table.png) |
+
 ## Game Modes
 
 1. **Oh! Well (1930)** *(Default)*
@@ -28,7 +34,7 @@ A 100% offline Android card game inspired by the 1930s English trick-taking game
 - **100% Offline, Zero Permissions**: Play against 3 offline bots (`West`, `North`, `East`). You sit `South`.
 - **Landscape-First Responsive Layout**: Locked to `sensorLandscape` in `AndroidManifest.xml` with `configChanges` support and flexible Compose layouts for tablets and foldables.
 - **Cryptographic Randomness (Anti-Rigging)**: Unbiased Fisher-Yates shuffle powered exclusively by `java.security.SecureRandom`.
-- **Traditional Deck-Cutting & Dealing Ritual**: The player to the dealer's right cuts the deck before each hand — interactive slider & tap-to-cut when it is South's turn, brisk split-and-swap animation when a bot cuts — followed by animated clockwise dealing (tap to skip).
+- **Traditional Deck-Cutting & Dealing Ritual**: The player to the dealer's right cuts the deck before each hand — interactive slider & tap-to-cut when it is South's turn, brisk split-and-swap animation when a bot cuts — followed by live card-by-card clockwise dealing across the table with a compact `"Dealing X / N"` indicator and **Skip** button.
 - **Table Pace Control**: Choose between *Relaxed*, *Club* (default), and *Brisk* pacing, persisted offline between sessions.
 - **TV/Mouse-Friendly Controls**: Includes a dedicated **Exit** button on the main menu and a confirmation prompt before leaving an active match.
 - **Bot Difficulty Levels**:
