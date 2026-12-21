@@ -54,7 +54,8 @@ fun TrumpIndicator(
     isTieBreaker: Boolean,
     diagnosticActive: Boolean,
     onTap: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    hideTrump: Boolean = false
 ) {
     val isClassic = mode == GameMode.CLASSIC_1930
     val cardBg = if (isClassic) IvoryCardBg else ModernCardBg
@@ -68,7 +69,13 @@ fun TrumpIndicator(
         modifier = modifier
             .heightIn(min = 48.dp)
             .testTag("trump_indicator")
-            .semantics { contentDescription = "Trump suit ${trumpSuit.displayName}. Hand $handNumber" }
+            .semantics {
+                contentDescription = if (hideTrump) {
+                    "Trump pending. Hand $handNumber"
+                } else {
+                    "Trump suit ${trumpSuit.displayName}. Hand $handNumber"
+                }
+            }
             .clickable(onClick = onTap),
         color = ClubSurfaceDark.copy(alpha = 0.92f),
         shape = RoundedCornerShape(10.dp),
@@ -79,31 +86,41 @@ fun TrumpIndicator(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
-            // Crisp card-stock trump chip
+            // Crisp card-stock trump chip (hidden face-down placeholder during cut/deal)
             Box(
                 modifier = Modifier
                     .size(width = 30.dp, height = 38.dp)
                     .clip(RoundedCornerShape(5.dp))
-                    .background(cardBg),
+                    .background(if (hideTrump) ClubSurfaceDark else cardBg),
                 contentAlignment = Alignment.Center
             ) {
-                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                if (hideTrump) {
                     Text(
-                        text = trumpSuit.symbol,
-                        fontSize = 18.sp,
-                        lineHeight = 18.sp,
+                        text = "?",
+                        fontFamily = InterFontFamily,
+                        fontSize = 15.sp,
                         fontWeight = FontWeight.Bold,
-                        color = suitColor
+                        color = AntiqueBrass.copy(alpha = 0.85f)
                     )
-                    if (trumpCard != null) {
+                } else {
+                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
                         Text(
-                            text = trumpCard.rank.label,
-                            fontFamily = InterFontFamily,
-                            fontSize = 9.sp,
-                            lineHeight = 9.sp,
+                            text = trumpSuit.symbol,
+                            fontSize = 18.sp,
+                            lineHeight = 18.sp,
                             fontWeight = FontWeight.Bold,
                             color = suitColor
                         )
+                        if (trumpCard != null) {
+                            Text(
+                                text = trumpCard.rank.label,
+                                fontFamily = InterFontFamily,
+                                fontSize = 9.sp,
+                                lineHeight = 9.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = suitColor
+                            )
+                        }
                     }
                 }
             }
@@ -139,11 +156,11 @@ fun TrumpIndicator(
                     }
                 }
                 Text(
-                    text = trumpSuit.displayName,
+                    text = if (hideTrump) "Pending" else trumpSuit.displayName,
                     fontFamily = InterFontFamily,
                     fontWeight = FontWeight.SemiBold,
                     fontSize = 12.sp,
-                    color = IvoryText,
+                    color = if (hideTrump) IvoryTextMuted else IvoryText,
                     maxLines = 1
                 )
                 Text(

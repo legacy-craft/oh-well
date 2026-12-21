@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Surface
@@ -27,6 +28,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -56,7 +58,10 @@ fun PlayerBadge(
     showOhWellFlash: Boolean,
     showSadTromboneBadge: Boolean,
     modifier: Modifier = Modifier,
-    compact: Boolean = false
+    compact: Boolean = false,
+    dealingCardsCount: Int? = null,
+    dealingTotalPerSeat: Int = 0,
+    isReceivingDeal: Boolean = false
 ) {
     var showOhWellPill by remember { mutableStateOf(false) }
     LaunchedEffect(showOhWellFlash) {
@@ -69,12 +74,14 @@ fun PlayerBadge(
         }
     }
 
+    val isHighlighted = isCurrentTurn || isReceivingDeal
     val borderColor = when {
         showOhWellFlash -> BustedRed
-        isCurrentTurn -> AntiqueBrassBright
+        isHighlighted -> AntiqueBrassBright
         else -> BrassBorderSubtle
     }
     val statusColor = when {
+        dealingCardsCount != null -> if (isReceivingDeal) AntiqueBrassBright else IvoryText
         bid == null -> IvoryTextMuted
         tricksWon > bid -> BustedRed
         tricksWon == bid -> ExactBidGold
@@ -89,7 +96,7 @@ fun PlayerBadge(
         Surface(
             color = ClubSurfaceDark.copy(alpha = 0.90f),
             shape = RoundedCornerShape(10.dp),
-            border = BorderStroke(if (isCurrentTurn || showOhWellFlash) 1.6.dp else 1.dp, borderColor)
+            border = BorderStroke(if (isHighlighted || showOhWellFlash) 1.6.dp else 1.dp, borderColor)
         ) {
             Row(
                 modifier = Modifier.padding(
@@ -110,7 +117,7 @@ fun PlayerBadge(
                             fontFamily = PlayfairDisplayFontFamily,
                             fontWeight = FontWeight.Bold,
                             fontSize = if (compact) 12.sp else 13.sp,
-                            color = if (isCurrentTurn) AntiqueBrassBright else IvoryText,
+                            color = if (isHighlighted) AntiqueBrassBright else IvoryText,
                             maxLines = 1
                         )
                         if (isDealer) {
@@ -148,18 +155,32 @@ fun PlayerBadge(
                         .background(BrassBorderSubtle)
                 )
 
-                // Tricks won / bid indicator (e.g. 1/2)
-                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                // Tricks won / bid indicator (or progressive dealt cards counter during DEALING)
+                Column(
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    modifier = Modifier.widthIn(min = if (compact) 34.dp else 38.dp)
+                ) {
                     Text(
-                        text = if (bid != null) "$tricksWon/$bid" else "—",
-                        fontFamily = InterFontFamily,
-                        fontWeight = FontWeight.Bold,
-                        fontSize = if (compact) 12.sp else 13.sp,
-                        color = statusColor,
+                        text = when {
+                            dealingCardsCount != null -> "$dealingCardsCount/$dealingTotalPerSeat"
+                            bid != null -> "$tricksWon/$bid"
+                            else -> "—"
+                        },
+                        style = TextStyle(
+                            fontFamily = InterFontFamily,
+                            fontWeight = FontWeight.Bold,
+                            fontSize = if (compact) 12.sp else 13.sp,
+                            color = statusColor,
+                            fontFeatureSettings = "tnum"
+                        ),
                         maxLines = 1
                     )
                     Text(
-                        text = if (bid != null) "TRICKS" else "BID",
+                        text = when {
+                            dealingCardsCount != null -> "CARDS"
+                            bid != null -> "TRICKS"
+                            else -> "BID"
+                        },
                         fontFamily = InterFontFamily,
                         fontWeight = FontWeight.Medium,
                         fontSize = 8.sp,

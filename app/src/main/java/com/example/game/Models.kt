@@ -227,9 +227,13 @@ data class GameUiState(
     val seatDifficulties: Map<Seat, BotDifficulty> = emptyMap(),
     val gameSpeed: GameSpeed = GameSpeed.NORMAL,
     val dealingTargetSeat: Seat? = null,
+    val dealingStepIndex: Int = 0,
     val dealingDealtCounts: Map<Seat, Int> = emptyMap(),
     val showExitConfirm: Boolean = false
 ) {
+    val dealingTotalDealt: Int get() = dealingDealtCounts.values.sum()
+    val dealingTotalCards: Int get() = cardsInHand * 4
+
     fun difficultyForSeat(seat: Seat): BotDifficulty {
         val assigned = seatDifficulties[seat]
         if (assigned != null && assigned != BotDifficulty.MIXED) return assigned

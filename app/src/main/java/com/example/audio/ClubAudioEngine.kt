@@ -6,7 +6,9 @@ import android.media.AudioTrack
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
+import java.util.concurrent.atomic.AtomicInteger
 import kotlin.math.PI
 import kotlin.math.exp
 import kotlin.math.sin
@@ -20,6 +22,7 @@ import kotlin.random.Random
 class ClubAudioEngine {
     private val sampleRate = 22050
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    private val activeDealTicks = AtomicInteger(0)
 
     @Volatile
     var isMuted: Boolean = false
@@ -28,30 +31,43 @@ class ClubAudioEngine {
         // Placeholder hook called on user interaction
     }
 
+    fun release() {
+        scope.cancel()
+    }
+
     /** Soft muted wool-felt tap when dealing each card round. */
     fun playDealTick() {
         if (isMuted) return
+        if (activeDealTicks.incrementAndGet() > 4) {
+            activeDealTicks.decrementAndGet()
+            return
+        }
         scope.launch {
-            val durationMs = 55
-            val count = (sampleRate * durationMs) / 1000
-            val buffer = ShortArray(count)
-            val alpha = 0.08
-            var lp1 = 0.0
-            var lp2 = 0.0
-            val bodyFreq = 115.0 + Random.nextDouble() * 24.0
+            try {
+                if (isMuted) return@launch
+                val durationMs = 55
+                val count = (sampleRate * durationMs) / 1000
+                val buffer = ShortArray(count)
+                val alpha = 0.08
+                var lp1 = 0.0
+                var lp2 = 0.0
+                val bodyFreq = 115.0 + Random.nextDouble() * 24.0
 
-            for (i in 0 until count) {
-                val t = i.toDouble() / sampleRate
-                val white = Random.nextDouble() * 2.0 - 1.0
-                lp1 += alpha * (white - lp1)
-                lp2 += alpha * (lp1 - lp2)
-                val attack = (t / 0.006).coerceAtMost(1.0)
-                val env = attack * exp(-t * 55.0)
-                val body = sin(2.0 * PI * bodyFreq * t) * 0.25 * exp(-t * 60.0)
-                val sample = (lp2 * env * 1.1 + body) * 0.52
-                buffer[i] = (sample.coerceIn(-1.0, 1.0) * Short.MAX_VALUE).toInt().toShort()
+                for (i in 0 until count) {
+                    val t = i.toDouble() / sampleRate
+                    val white = Random.nextDouble() * 2.0 - 1.0
+                    lp1 += alpha * (white - lp1)
+                    lp2 += alpha * (lp1 - lp2)
+                    val attack = (t / 0.006).coerceAtMost(1.0)
+                    val env = attack * exp(-t * 55.0)
+                    val body = sin(2.0 * PI * bodyFreq * t) * 0.25 * exp(-t * 60.0)
+                    val sample = (lp2 * env * 1.1 + body) * 0.52
+                    buffer[i] = (sample.coerceIn(-1.0, 1.0) * Short.MAX_VALUE).toInt().toShort()
+                }
+                playPcm(buffer)
+            } finally {
+                activeDealTicks.decrementAndGet()
             }
-            playPcm(buffer)
         }
     }
 
@@ -227,9 +243,10 @@ class ClubAudioEngine {
     }
 
     private fun playPcm(pcm: ShortArray) {
+        var track: AudioTrack? = null
         try {
             val byteSize = pcm.size * 2
-            val track = AudioTrack.Builder()
+            track = AudioTrack.Builder()
                 .setAudioAttributes(
                     AudioAttributes.Builder()
                         .setUsage(AudioAttributes.USAGE_GAME)
@@ -249,12 +266,16 @@ class ClubAudioEngine {
 
             track.write(pcm, 0, pcm.size)
             track.play()
-            val sleepMs = ((pcm.size.toLong() * 1000L) / sampleRate) + 120L
+            val sleepMs = ((pcm.size.toLong() * 1000L) / sampleRate) + 55L
             Thread.sleep(sleepMs)
             track.stop()
-            track.release()
         } catch (_: Exception) {
             // AudioTrack may fail silently on headless/muted containers
+        } finally {
+            try {
+                track?.release()
+            } catch (_: Exception) {
+            }
         }
     }
 }

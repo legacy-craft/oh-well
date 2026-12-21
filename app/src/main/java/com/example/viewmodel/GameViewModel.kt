@@ -123,10 +123,21 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
                 showExitConfirm = false,
                 diagnosticMode = false,
                 showDiagnosticDialog = false,
+                hands = emptyMap(),
+                trumpCard = null,
+                dealingTargetSeat = null,
+                dealingStepIndex = 0,
+                dealingDealtCounts = emptyMap(),
                 ohWellFlashes = emptySet(),
                 sadTromboneSeats = emptySet()
             )
         }
+    }
+
+    override fun onCleared() {
+        activeBotJob?.cancel()
+        audio.release()
+        super.onCleared()
     }
 
     /**
@@ -257,11 +268,15 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
                 currentTrick = emptyList(),
                 lastTrickWinner = null,
                 lastWinningCard = null,
+                trumpCard = null,
                 playedCardsHistory = emptyList(),
                 voidSuits = Seat.entries.associateWith { emptySet() },
                 ohWellFlashes = emptySet(),
                 sadTromboneSeats = emptySet(),
                 botDiagnostics = emptyMap(),
+                dealingTargetSeat = null,
+                dealingStepIndex = 0,
+                dealingDealtCounts = emptyMap(),
                 lastHandSummaryRecord = null,
                 statusMessage = if (cutter.isHuman) {
                     "Cut the deck (right of ${dealer.fullName})"
@@ -315,40 +330,61 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
         pendingCutDeck = cutDeck
         pendingCutSummary = cutSummary
 
-        // Animate round-by-round clockwise dealing before entering BIDDING
+        // Deal cards one by one clockwise around the table, sorting South's hand progressively by suit
         val cardsEach = GameRules.cardsForHand(snapshot.mode, snapshot.handNumber, snapshot.isTieBreaker)
+        val totalToDeal = cardsEach * 4
+        val dealt = Seat.entries.associateWith { mutableListOf<Card>() }
         val counts = Seat.entries.associateWith { 0 }.toMutableMap()
         _uiState.update {
             it.copy(
                 phase = GamePhase.DEALING,
                 isCutAnimating = false,
                 lastCutSummary = cutSummary,
+                hands = emptyMap(),
+                trumpCard = null,
                 dealingTargetSeat = null,
+                dealingStepIndex = 0,
                 dealingDealtCounts = counts.toMap(),
                 statusMessage = "Dealing $cardsEach cards each…"
             )
         }
 
-        // Visual dealing sequence (1 packet per seat-round for crisp rhythm, capped comfortably)
-        val visualRounds = minOf(cardsEach, if (cardsEach > 7) 7 else cardsEach)
-        for (r in 1..visualRounds) {
-            val shownPerSeat = ((r * cardsEach) / visualRounds)
-            var seat = snapshot.dealer.next()
-            repeat(4) {
-                if (_uiState.value.phase != GamePhase.DEALING) return
-                counts[seat] = shownPerSeat
-                audio.playDealTick()
-                _uiState.update {
-                    it.copy(
-                        dealingTargetSeat = seat,
-                        dealingDealtCounts = counts.toMap()
-                    )
-                }
-                delay(speed.dealStepMs)
-                seat = seat.next()
+        var cursor = 0
+        var seat = snapshot.dealer.next()
+        while (cursor < totalToDeal) {
+            while (_uiState.value.showExitConfirm && _uiState.value.phase == GamePhase.DEALING) {
+                delay(100L)
             }
+            if (_uiState.value.phase != GamePhase.DEALING) return
+            val dealtCard = cutDeck[cursor++]
+            dealt[seat]!!.add(dealtCard)
+            counts[seat] = dealt[seat]!!.size
+            val updatedSouthHand = if (seat == Seat.SOUTH) {
+                GameRules.sortHand(dealt[Seat.SOUTH]!!)
+            } else {
+                null
+            }
+
+            audio.playDealTick()
+            _uiState.update { cur ->
+                cur.copy(
+                    dealingTargetSeat = seat,
+                    dealingStepIndex = cursor,
+                    dealingDealtCounts = counts.toMap(),
+                    hands = if (updatedSouthHand != null) {
+                        cur.hands + (Seat.SOUTH to updatedSouthHand)
+                    } else {
+                        cur.hands
+                    }
+                )
+            }
+            delay(speed.dealStepMs)
+            seat = seat.next()
         }
-        delay(160L)
+        while (_uiState.value.showExitConfirm && _uiState.value.phase == GamePhase.DEALING) {
+            delay(100L)
+        }
+        delay(180L)
         if (_uiState.value.phase != GamePhase.DEALING) return
 
         dealCutDeck(
@@ -454,6 +490,9 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
                 ohWellFlashes = emptySet(),
                 sadTromboneSeats = emptySet(),
                 botDiagnostics = emptyMap(),
+                dealingTargetSeat = null,
+                dealingStepIndex = 0,
+                dealingDealtCounts = emptyMap(),
                 deckAuditFingerprint = fingerprint,
                 stats = newStats,
                 lastHandSummaryRecord = null,

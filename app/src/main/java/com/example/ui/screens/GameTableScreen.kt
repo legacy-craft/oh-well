@@ -34,6 +34,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.CornerRadius
@@ -57,14 +58,14 @@ import com.example.game.GamePhase
 import com.example.game.GameUiState
 import com.example.game.Seat
 import com.example.ui.components.CompactBidSelector
-import com.example.ui.components.DealingOverlay
+import com.example.ui.components.DealingPillBar
 import com.example.ui.components.DeckCutOverlay
 import com.example.ui.components.ExitConfirmOverlay
 import com.example.ui.components.GameOverOverlay
 import com.example.ui.components.HandSummaryBanner
 import com.example.ui.components.PlayerBadge
-import com.example.ui.components.PlayingCardBack
 import com.example.ui.components.PlayingCardFace
+import com.example.ui.components.TableDealingDeck
 import com.example.ui.components.TrumpIndicator
 import com.example.ui.theme.AntiqueBrass
 import com.example.ui.theme.AntiqueBrassBright
@@ -138,6 +139,7 @@ fun GameTableScreen(
                 .padding(horizontal = 8.dp, vertical = 4.dp)
         ) {
             val compactLayout = maxHeight < 430.dp || maxWidth < 600.dp
+            val isDealing = state.phase == GamePhase.DEALING
 
             Column(
                 modifier = Modifier.fillMaxSize(),
@@ -158,6 +160,7 @@ fun GameTableScreen(
                         cardsInHand = state.cardsInHand,
                         isTieBreaker = state.isTieBreaker,
                         diagnosticActive = state.diagnosticMode,
+                        hideTrump = state.phase == GamePhase.CUTTING || isDealing,
                         onTap = onTrumpTap,
                         modifier = Modifier.align(Alignment.CenterStart)
                     )
@@ -177,7 +180,10 @@ fun GameTableScreen(
                             totalScore = state.totalScores[Seat.NORTH] ?: 0,
                             showOhWellFlash = Seat.NORTH in state.ohWellFlashes,
                             showSadTromboneBadge = Seat.NORTH in state.sadTromboneSeats,
-                            compact = compactLayout
+                            compact = compactLayout,
+                            dealingCardsCount = if (isDealing) (state.dealingDealtCounts[Seat.NORTH] ?: 0) else null,
+                            dealingTotalPerSeat = state.cardsInHand,
+                            isReceivingDeal = isDealing && state.dealingTargetSeat == Seat.NORTH
                         )
                     }
 
@@ -237,6 +243,7 @@ fun GameTableScreen(
                     modifier = Modifier
                         .fillMaxWidth()
                         .weight(1f)
+                        .zIndex(if (isDealing) 2f else 0f)
                 ) {
                     // West seat badge (left edge)
                     Column(
@@ -255,7 +262,10 @@ fun GameTableScreen(
                             totalScore = state.totalScores[Seat.WEST] ?: 0,
                             showOhWellFlash = Seat.WEST in state.ohWellFlashes,
                             showSadTromboneBadge = Seat.WEST in state.sadTromboneSeats,
-                            compact = compactLayout
+                            compact = compactLayout,
+                            dealingCardsCount = if (isDealing) (state.dealingDealtCounts[Seat.WEST] ?: 0) else null,
+                            dealingTotalPerSeat = state.cardsInHand,
+                            isReceivingDeal = isDealing && state.dealingTargetSeat == Seat.WEST
                         )
                         // Visual indicator if West is dealer holding exposed trump card in Classic 1930
                         ExposedDealerCardChip(state = state, seat = Seat.WEST)
@@ -278,61 +288,89 @@ fun GameTableScreen(
                             totalScore = state.totalScores[Seat.EAST] ?: 0,
                             showOhWellFlash = Seat.EAST in state.ohWellFlashes,
                             showSadTromboneBadge = Seat.EAST in state.sadTromboneSeats,
-                            compact = compactLayout
+                            compact = compactLayout,
+                            dealingCardsCount = if (isDealing) (state.dealingDealtCounts[Seat.EAST] ?: 0) else null,
+                            dealingTotalPerSeat = state.cardsInHand,
+                            isReceivingDeal = isDealing && state.dealingTargetSeat == Seat.EAST
                         )
                         ExposedDealerCardChip(state = state, seat = Seat.EAST)
                     }
 
-                    // Center Trick Arena + Floating Bid Selector ABOVE center
-                    Column(
-                        modifier = Modifier
-                            .align(Alignment.Center)
-                            .fillMaxHeight(),
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.Center
-                    ) {
-                        // Subtle status pill (keeps center airy & readable)
-                        if (state.phase != GamePhase.HAND_SUMMARY && state.phase != GamePhase.GAME_OVER) {
-                            val isSouthBidding = state.phase == GamePhase.BIDDING && state.currentTurn == Seat.SOUTH
-                            if (isSouthBidding) {
-                                CompactBidSelector(
-                                    maxBid = state.cardsInHand,
-                                    forbiddenBid = state.forbiddenBidForCurrentSeat,
-                                    currentBidsSum = state.bids.values.sum(),
-                                    onSelectBid = onSelectBid,
-                                    modifier = Modifier.padding(bottom = 4.dp)
-                                )
-                            } else {
-                                Surface(
-                                    color = ClubSurfaceDark.copy(alpha = 0.72f),
-                                    shape = RoundedCornerShape(12.dp),
-                                    border = BorderStroke(0.8.dp, BrassBorderSubtle),
-                                    modifier = Modifier.padding(bottom = 2.dp)
-                                ) {
-                                    Text(
-                                        text = state.statusMessage,
-                                        fontFamily = InterFontFamily,
-                                        fontWeight = FontWeight.Medium,
-                                        fontSize = 11.sp,
-                                        color = if (state.currentTurn == Seat.SOUTH) AntiqueBrassBright else IvoryText,
-                                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 3.dp)
+                    if (isDealing) {
+                        // Live on-table center deck + animated flying card toward N/E/S/W
+                        TableDealingDeck(
+                            mode = state.mode,
+                            targetSeat = state.dealingTargetSeat,
+                            dealingStepIndex = state.dealingStepIndex,
+                            dealtTotal = state.dealingTotalDealt,
+                            compactLayout = compactLayout,
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .zIndex(6f)
+                        )
+
+                        // Bottom-center compact Dealing X / N pill + Skip button
+                        DealingPillBar(
+                            dealtTotal = state.dealingTotalDealt,
+                            totalCards = state.dealingTotalCards,
+                            onSkip = onSkipDealing,
+                            modifier = Modifier
+                                .align(Alignment.BottomCenter)
+                                .padding(bottom = 2.dp)
+                                .zIndex(12f)
+                        )
+                    } else {
+                        // Center Trick Arena + Floating Bid Selector ABOVE center
+                        Column(
+                            modifier = Modifier
+                                .align(Alignment.Center)
+                                .fillMaxHeight(),
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.Center
+                        ) {
+                            // Subtle status pill (keeps center airy & readable)
+                            if (state.phase != GamePhase.HAND_SUMMARY && state.phase != GamePhase.GAME_OVER) {
+                                val isSouthBidding = state.phase == GamePhase.BIDDING && state.currentTurn == Seat.SOUTH
+                                if (isSouthBidding) {
+                                    CompactBidSelector(
+                                        maxBid = state.cardsInHand,
+                                        forbiddenBid = state.forbiddenBidForCurrentSeat,
+                                        currentBidsSum = state.bids.values.sum(),
+                                        onSelectBid = onSelectBid,
+                                        modifier = Modifier.padding(bottom = 4.dp)
                                     )
+                                } else {
+                                    Surface(
+                                        color = ClubSurfaceDark.copy(alpha = 0.72f),
+                                        shape = RoundedCornerShape(12.dp),
+                                        border = BorderStroke(0.8.dp, BrassBorderSubtle),
+                                        modifier = Modifier.padding(bottom = 2.dp)
+                                    ) {
+                                        Text(
+                                            text = state.statusMessage,
+                                            fontFamily = InterFontFamily,
+                                            fontWeight = FontWeight.Medium,
+                                            fontSize = 11.sp,
+                                            color = if (state.currentTurn == Seat.SOUTH) AntiqueBrassBright else IvoryText,
+                                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 3.dp)
+                                        )
+                                    }
                                 }
                             }
+
+                            // Exposed North dealer card badge if Classic 1930
+                            ExposedDealerCardChip(state = state, seat = Seat.NORTH)
+
+                            // Trick area (4 cardinal slots)
+                            val trickCardW = if (compactLayout) 50.dp else 62.dp
+                            val trickCardH = if (compactLayout) 70.dp else 86.dp
+                            TrickCompassZone(
+                                state = state,
+                                cardW = trickCardW,
+                                cardH = trickCardH,
+                                compact = compactLayout
+                            )
                         }
-
-                        // Exposed North dealer card badge if Classic 1930
-                        ExposedDealerCardChip(state = state, seat = Seat.NORTH)
-
-                        // Trick area (4 cardinal slots)
-                        val trickCardW = if (compactLayout) 50.dp else 62.dp
-                        val trickCardH = if (compactLayout) 70.dp else 86.dp
-                        TrickCompassZone(
-                            state = state,
-                            cardW = trickCardW,
-                            cardH = trickCardH,
-                            compact = compactLayout
-                        )
                     }
                 }
 
@@ -356,7 +394,10 @@ fun GameTableScreen(
                             totalScore = state.totalScores[Seat.SOUTH] ?: 0,
                             showOhWellFlash = Seat.SOUTH in state.ohWellFlashes,
                             showSadTromboneBadge = Seat.SOUTH in state.sadTromboneSeats,
-                            compact = true
+                            compact = true,
+                            dealingCardsCount = if (isDealing) (state.dealingDealtCounts[Seat.SOUTH] ?: 0) else null,
+                            dealingTotalPerSeat = state.cardsInHand,
+                            isReceivingDeal = isDealing && state.dealingTargetSeat == Seat.SOUTH
                         )
                         if (state.phase == GamePhase.PLAYING && state.currentTurn == Seat.SOUTH) {
                             Text(
@@ -386,7 +427,6 @@ fun GameTableScreen(
         // ===== FULL-SCREEN CENTERED MODAL OVERLAYS (never clipped by middle row height!) =====
         val hasCenterModal = state.showExitConfirm ||
             state.phase == GamePhase.CUTTING ||
-            state.phase == GamePhase.DEALING ||
             (state.phase == GamePhase.HAND_SUMMARY && state.lastHandSummaryRecord != null) ||
             state.phase == GamePhase.GAME_OVER
 
@@ -412,14 +452,6 @@ fun GameTableScreen(
                         targetCutIndex = state.cutIndex,
                         isAnimating = state.isCutAnimating,
                         onSouthCutConfirmed = onCutDeck
-                    )
-                    state.phase == GamePhase.DEALING -> DealingOverlay(
-                        mode = state.mode,
-                        dealer = state.dealer,
-                        cardsEach = state.cardsInHand,
-                        targetSeat = state.dealingTargetSeat,
-                        dealtCounts = state.dealingDealtCounts,
-                        onSkip = onSkipDealing
                     )
                     state.phase == GamePhase.HAND_SUMMARY && state.lastHandSummaryRecord != null -> HandSummaryBanner(
                         record = state.lastHandSummaryRecord,
@@ -603,34 +635,43 @@ private fun SouthHandSingleRow(
                 if (index > 0 && hand[index].suit != hand[index - 1].suit) {
                     accumulatedGap += suitGap
                 }
+                val targetX = startOffset + step * index + accumulatedGap
                 val isPlayable = !isMyTurnToPlay || card in playableCards
-                val liftDp by animateDpAsState(
-                    targetValue = if (isMyTurnToPlay && isPlayable) (-6).dp else 0.dp,
-                    animationSpec = spring(stiffness = 500f),
-                    label = "card_lift"
-                )
                 val showExposed = mode == GameMode.CLASSIC_1930 &&
                     dealerIsSouth &&
                     trumpCard != null &&
                     trumpCard.isExposedTrump &&
                     card == trumpCard
 
-                PlayingCardFace(
-                    card = card,
-                    mode = mode,
-                    width = baseCardW,
-                    height = cardH,
-                    isPlayable = isPlayable,
-                    showExposedTrumpBadge = showExposed,
-                    modifier = Modifier
-                        .align(Alignment.BottomStart)
-                        .offset(x = startOffset + step * index + accumulatedGap, y = liftDp)
-                        .zIndex(index.toFloat())
-                        .testTag("hand_card_${card.id}")
-                        .clickable(enabled = isMyTurnToPlay && isPlayable) {
-                            onPlayCard(card)
-                        }
-                )
+                key(card) {
+                    val animX by animateDpAsState(
+                        targetValue = targetX,
+                        animationSpec = spring(dampingRatio = 0.82f, stiffness = 460f),
+                        label = "card_x"
+                    )
+                    val liftDp by animateDpAsState(
+                        targetValue = if (isMyTurnToPlay && isPlayable) (-6).dp else 0.dp,
+                        animationSpec = spring(stiffness = 500f),
+                        label = "card_lift"
+                    )
+
+                    PlayingCardFace(
+                        card = card,
+                        mode = mode,
+                        width = baseCardW,
+                        height = cardH,
+                        isPlayable = isPlayable,
+                        showExposedTrumpBadge = showExposed,
+                        modifier = Modifier
+                            .align(Alignment.BottomStart)
+                            .offset(x = animX, y = liftDp)
+                            .zIndex(index.toFloat())
+                            .testTag("hand_card_${card.id}")
+                            .clickable(enabled = isMyTurnToPlay && isPlayable) {
+                                onPlayCard(card)
+                            }
+                    )
+                }
             }
         }
     }
